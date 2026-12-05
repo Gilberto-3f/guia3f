@@ -27,7 +27,7 @@ const SECOES: Record<SecaoId, SecaoMeta> = {
   assinaturas: {
     titulo: 'Gestão de Assinaturas',
     Icon: Users,
-    descricao: 'Solicitações em dinheiro e assinantes ativos, inativos ou em degustação.',
+    descricao: '',
   },
   comissoes: {
     titulo: 'Gestão de Comissões',

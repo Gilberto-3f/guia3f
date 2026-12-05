@@ -1,12 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BadgeCheck, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import AvatarImage from '@/components/AvatarImage'
 import { openWhatsAppChat } from '@/lib/whatsapp-empresa'
 import { usePermissao } from '../../../hooks/usePermissao'
 
 type AbaGestao = 'solicitacoes' | 'assinantes'
+type SubAbaAssinantes = 'ativo' | 'inativo'
 
 type VerificadorInfo = {
   id: string | null
@@ -86,6 +87,13 @@ function prioridadeBadge(badge: string | undefined) {
   if (badge === 'INATIVO') return 2
   if (badge === 'DEGUSTACAO_ENCERRADA') return 1
   return 0
+}
+
+/** Conta com plano vigente ou degustação ainda em curso. */
+function empresaComPlanoVigente(itens: ItemGestaoAssinatura[]) {
+  return itens.some(
+    (item) => item.status_badge === 'ATIVO' || item.status_badge === 'MODO_DEGUSTACAO',
+  )
 }
 
 function badgeAgregado(itens: ItemGestaoAssinatura[]) {
@@ -291,13 +299,8 @@ function SecaoAssinaturaChevron({
                 type="button"
                 disabled={validandoId === item.id || recusandoId === item.id}
                 onClick={() => onConfirmar(item.id)}
-                className="flex items-center justify-center gap-2 rounded-xl bg-[#00D443] py-3 text-sm font-bold uppercase tracking-wide text-white hover:bg-[#00b83b] disabled:opacity-50"
+                className="flex items-center justify-center rounded-xl bg-[#00D443] py-3 text-center text-sm font-bold uppercase tracking-wide text-white hover:bg-[#00b83b] disabled:opacity-50"
               >
-                {validandoId === item.id ? (
-                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
-                ) : (
-                  <BadgeCheck className="h-5 w-5 shrink-0" strokeWidth={2.25} aria-hidden />
-                )}
                 {validandoId === item.id ? 'Confirmando…' : 'Confirmar'}
               </button>
               <button
@@ -372,6 +375,7 @@ export function GestaoAssinaturas() {
   )
 
   const [aba, setAba] = useState<AbaGestao>('solicitacoes')
+  const [subAba, setSubAba] = useState<SubAbaAssinantes>('ativo')
   const [items, setItems] = useState<ItemGestaoAssinatura[]>([])
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
@@ -380,6 +384,12 @@ export function GestaoAssinaturas() {
   const [feedback, setFeedback] = useState<string | null>(null)
 
   const grupos = useMemo(() => agruparPorEmpresa(items), [items])
+  const gruposVisiveis = useMemo(() => {
+    if (aba !== 'assinantes') return grupos
+    return grupos.filter((grupo) =>
+      subAba === 'ativo' ? empresaComPlanoVigente(grupo.itens) : !empresaComPlanoVigente(grupo.itens),
+    )
+  }, [aba, grupos, subAba])
 
   const carregar = useCallback(async () => {
     if (!isAdminFinanceiro) return
@@ -472,6 +482,29 @@ export function GestaoAssinaturas() {
         </button>
       </div>
 
+      {aba === 'assinantes' ? (
+        <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Situação dos assinantes">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subAba === 'ativo'}
+            onClick={() => setSubAba('ativo')}
+            className={tabCls(subAba === 'ativo')}
+          >
+            Ativo
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subAba === 'inativo'}
+            onClick={() => setSubAba('inativo')}
+            className={tabCls(subAba === 'inativo')}
+          >
+            Inativo
+          </button>
+        </div>
+      ) : null}
+
       {feedback ? <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{feedback}</p> : null}
       {erro ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{erro}</p> : null}
 
@@ -480,13 +513,17 @@ export function GestaoAssinaturas() {
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
           Carregando…
         </div>
-      ) : grupos.length === 0 ? (
+      ) : gruposVisiveis.length === 0 ? (
         <p className="py-10 text-center text-sm text-gray-500">
-          {aba === 'solicitacoes' ? 'Nenhuma solicitação pendente.' : 'Nenhum assinante registrado.'}
+          {aba === 'solicitacoes'
+            ? 'Nenhuma solicitação pendente.'
+            : subAba === 'ativo'
+              ? 'Nenhuma conta com plano vigente.'
+              : 'Nenhuma conta com plano expirado.'}
         </p>
       ) : (
         <ul className="space-y-3">
-          {grupos.map((grupo) => (
+          {gruposVisiveis.map((grupo) => (
             <CardEmpresaAssinaturas
               key={grupo.empresaId}
               grupo={grupo}
