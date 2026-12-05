@@ -29,6 +29,7 @@ import {
 import { useCadastrosContadores } from './hooks/useCadastrosContadores'
 import { useDenunciasContadores } from './hooks/useDenunciasContadores'
 import { useComissaoOfertaContadores } from './hooks/useComissaoOfertaContadores'
+import { useSolicitacoesPlanoNaoLidas } from './hooks/useSolicitacoesPlanoNaoLidas'
 import { isAdmGeral, podeAcessarPasta } from './utils/permissoes'
 
 function DashboardAdminContent() {
@@ -38,6 +39,8 @@ function DashboardAdminContent() {
   const cadastrosContadores = useCadastrosContadores(!tab || tab === 'cadastros')
   const denunciasContadores = useDenunciasContadores(!tab || tab === 'denuncias')
   const comissaoContadores = useComissaoOfertaContadores(!tab || tab === 'espaco-adm')
+  const solicitacoesPlano = useSolicitacoesPlanoNaoLidas(!tab || tab === 'espaco-adm')
+  const espacoAdmPendencias = comissaoContadores.pendentes + solicitacoesPlano.naoLidas
   const mostrarBadgeExclusao =
     gate.status === 'ok' && isAdmGeral(gate.admin)
 
@@ -129,7 +132,11 @@ function DashboardAdminContent() {
           {tab === 'cadastros' ? <CadastrosBarraFixa sub={sub} /> : null}
 
           {tab === 'espaco-adm' ? (
-            <EspacoAdmBarraFixa sub={sub} beneficiosPendentes={comissaoContadores.pendentes} />
+            <EspacoAdmBarraFixa
+              sub={sub}
+              beneficiosPendentes={comissaoContadores.pendentes}
+              solicitacoesPlano={solicitacoesPlano.naoLidas}
+            />
           ) : null}
 
           {tab === 'servicos-tabelados' ? <ServicosTabeladosBarraFixa /> : null}
@@ -154,7 +161,7 @@ function DashboardAdminContent() {
               denunciasPendentes={denunciasContadores.totalPendentes}
               denunciasExclusoes={denunciasContadores.totalExclusoes}
               mostrarBadgeExclusaoDenuncias={mostrarBadgeExclusao}
-              espacoAdmBeneficios={comissaoContadores.pendentes}
+              espacoAdmBeneficios={espacoAdmPendencias}
             />
           </div>
         ) : (

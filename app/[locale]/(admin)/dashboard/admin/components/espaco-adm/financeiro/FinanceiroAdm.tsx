@@ -7,6 +7,7 @@ import { AdminSecaoChevron } from '../../shared/AdminSecaoChevron'
 import { ConfigPlanos } from './ConfigPlanos'
 import { ConfigComissoes } from './ConfigComissoes'
 import { GestaoAssinaturas } from './GestaoAssinaturas'
+import { useSolicitacoesPlanoNaoLidas } from '../../../hooks/useSolicitacoesPlanoNaoLidas'
 
 const COR_LOGO = '#0097b2'
 
@@ -39,6 +40,7 @@ const SECOES: Record<SecaoId, SecaoMeta> = {
 const ORDEM_SECOES: SecaoId[] = ['planos', 'assinaturas', 'comissoes']
 
 export function FinanceiroAdm() {
+  const solicitacoesPlano = useSolicitacoesPlanoNaoLidas()
   const [secoes, setSecoes] = useState<Record<SecaoId, boolean>>(() =>
     Object.fromEntries(ORDEM_SECOES.map((id) => [id, false])) as Record<SecaoId, boolean>,
   )
@@ -71,6 +73,8 @@ export function FinanceiroAdm() {
             tituloGrande
             icone={meta.Icon}
             corTitulo={COR_LOGO}
+            badge={id === 'assinaturas' ? solicitacoesPlano.naoLidas : undefined}
+            badgeVermelho
             aberta={secoes[id]}
             onToggle={() => toggle(id)}
             descricao={meta.descricao}

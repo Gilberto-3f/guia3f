@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import AvatarImage from '@/components/AvatarImage'
 import { openWhatsAppChat } from '@/lib/whatsapp-empresa'
+import { marcarSolicitacoesPlanoLidas } from '@/lib/solicitacoesPlanoAdmLeitura'
 import { usePermissao } from '../../../hooks/usePermissao'
 
 type AbaGestao = 'solicitacoes' | 'assinantes'
@@ -415,6 +416,13 @@ export function GestaoAssinaturas() {
   useEffect(() => {
     void carregar()
   }, [carregar])
+
+  useEffect(() => {
+    if (loading || erro || aba !== 'solicitacoes') return
+    const ids = items.filter((item) => item.tipo === 'solicitacao').map((item) => item.id)
+    if (ids.length === 0) return
+    void marcarSolicitacoesPlanoLidas(ids)
+  }, [aba, erro, items, loading])
 
   const confirmar = async (assinaturaId: string) => {
     setValidandoId(assinaturaId)

@@ -18,9 +18,11 @@ const opts: { id: EspacoSubabaId; label: string; Icon: LucideIcon }[] = [
 export function SubabasEspaco({
   value,
   beneficiosPendentes = 0,
+  solicitacoesPlano = 0,
 }: {
   value: EspacoSubabaId
   beneficiosPendentes?: number
+  solicitacoesPlano?: number
 }) {
   const { selectSub } = useAdminNav()
 
@@ -33,7 +35,10 @@ export function SubabasEspaco({
       {opts.map((o) => {
         const active = o.id === value
         const Icon = o.Icon
-        const temBadge = o.id === 'empresas' && beneficiosPendentes > 0
+        const badgeEmpresas = o.id === 'empresas' ? beneficiosPendentes : 0
+        const badgeFinanceiro = o.id === 'financeiro' ? solicitacoesPlano : 0
+        const badgeAba = badgeEmpresas || badgeFinanceiro
+        const temBadge = badgeAba > 0
 
         return (
           <button
@@ -42,9 +47,7 @@ export function SubabasEspaco({
             role="tab"
             aria-selected={active}
             aria-label={
-              temBadge
-                ? `${o.label}, ${beneficiosPendentes} análise(s) de benefícios pendente(s)`
-                : o.label
+              temBadge ? `${o.label}, ${badgeAba} pendência(s)` : o.label
             }
             title={o.label}
             onClick={() => set(o.id)}
@@ -63,7 +66,7 @@ export function SubabasEspaco({
             {active ? <span className="whitespace-nowrap">{o.label}</span> : null}
             {temBadge ? (
               <TabBadgeAba>
-                <CadastroVerificacaoBadge count={beneficiosPendentes} />
+                <CadastroVerificacaoBadge count={badgeAba} />
               </TabBadgeAba>
             ) : null}
           </button>

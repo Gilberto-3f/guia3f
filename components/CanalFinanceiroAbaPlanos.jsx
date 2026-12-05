@@ -35,7 +35,7 @@ function planoEhAtual(plano, planoEmpresa) {
  * Aba Planos do canal financeiro (empresa): catálogo fixo configurado pelo ADM.
  * @param {{ usuarioId: string }} props
  */
-export default function CanalFinanceiroAbaPlanos({ usuarioId }) {
+export default function CanalFinanceiroAbaPlanos({ usuarioId, onMovimentacaoRegistrada }) {
   const [planos, setPlanos] = useState(/** @type {import('@/lib/contratarPlanoEmpresa').PlanoEmpresaCatalogo[]} */ ([]))
   const [planoEmpresa, setPlanoEmpresa] = useState(/** @type {string | null} */ (null))
   const [modalidadeAtual, setModalidadeAtual] = useState(/** @type {ModalidadePlanoEmpresa | null} */ (null))
@@ -195,6 +195,7 @@ export default function CanalFinanceiroAbaPlanos({ usuarioId }) {
     setServicosAbertosId(null)
     setPopupPagamento({ aberto: false, plano: null, modalidade: null })
     if (planoContratado) void carregar()
+    onMovimentacaoRegistrada?.()
   }
 
   if (loading) {

@@ -13,9 +13,11 @@ function coerceSub(sub: string): EspacoSubabaId {
 export function EspacoAdmBarraFixa({
   sub,
   beneficiosPendentes = 0,
+  solicitacoesPlano = 0,
 }: {
   sub: string
   beneficiosPendentes?: number
+  solicitacoesPlano?: number
 }) {
   const gate = useSharedAdminGate()
   const activeSub = useMemo(() => coerceSub(sub), [sub])
@@ -31,7 +33,11 @@ export function EspacoAdmBarraFixa({
     <div className="space-y-2.5 border-t border-gray-100 bg-white px-3 py-2.5 sm:px-4">
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          <SubabasEspaco value={activeSub} beneficiosPendentes={beneficiosPendentes} />
+          <SubabasEspaco
+            value={activeSub}
+            beneficiosPendentes={beneficiosPendentes}
+            solicitacoesPlano={solicitacoesPlano}
+          />
         </div>
         {meta ? <div className="shrink-0">{meta}</div> : null}
       </div>

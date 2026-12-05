@@ -743,7 +743,16 @@ export default function CanalFinanceiroUsuario({
           )}
         </div>
       ) : aba === 'planos' && tipo === 'empresa' ? (
-        <CanalFinanceiroAbaPlanos usuarioId={usuarioId} />
+        <CanalFinanceiroAbaPlanos
+          usuarioId={usuarioId}
+          onMovimentacaoRegistrada={() => {
+            void carregar({
+              silencioso: true,
+              naoMarcarLeitura: abaRef.current !== 'relatorios',
+            })
+            notificarBadgeCanais()
+          }}
+        />
       ) : (
         <CanalFinanceiroMensageiro usuarioId={usuarioId} ecossistemaId={ecossistemaId} bootKey={bootKey} />
       )}
