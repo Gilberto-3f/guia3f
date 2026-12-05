@@ -9,6 +9,9 @@ export type ServicoPlanoId =
   | 'estatisticas_mercado'
   | 'compras_paraguai_drena'
   | 'publicidade'
+  | 'publicidade_mobilidade'
+  | 'publicidade_hospedagem'
+  | 'publicidade_ecossistema'
   | 'planejador_publicacoes'
   | 'auxiliar_adm'
 
@@ -29,6 +32,9 @@ export const TODOS_SERVICOS_EMPRESA: ServicoPlanoId[] = [
   'estatisticas_mercado',
   'compras_paraguai_drena',
   'publicidade',
+  'publicidade_mobilidade',
+  'publicidade_hospedagem',
+  'publicidade_ecossistema',
   'planejador_publicacoes',
   'auxiliar_adm',
 ]
@@ -68,8 +74,22 @@ export const SERVICOS_PLANO_EMPRESA: { id: ServicoPlanoId; label: string }[] = [
   },
   {
     id: 'publicidade',
+    label: 'Publicidade 1: Banner em destaque na Home do APP.',
+  },
+  {
+    id: 'publicidade_mobilidade',
     label:
-      'Serviços de Publicidade: Destaque na Home do APP + Publicidade Móvel (interna e externa, feitas em parcerias com profissionais da região).',
+      'Publicidade 2: Vínculo com a mobilidade (publicidade interna e externa em veículos de profissionais parceiros da região).',
+  },
+  {
+    id: 'publicidade_hospedagem',
+    label:
+      'Publicidade 3: Vínculo com a hospedagem (publicidade em acomodações de anfitriões parceiros).',
+  },
+  {
+    id: 'publicidade_ecossistema',
+    label:
+      'Publicidade 4: Vínculo com o ecossistema (publicidade interna e externa em veículos de profissionais parceiros e publicidade em acomodações de anfitriões parceiros).',
   },
   {
     id: 'planejador_publicacoes',

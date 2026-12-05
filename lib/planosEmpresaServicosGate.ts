@@ -31,6 +31,14 @@ export type PlanoResumoServicos = {
   servicos: ServicoPlanoId[]
 }
 
+/** Banner da Home. O id legado `publicidade` permanece só esse serviço. */
+const SERVICOS_PUBLICIDADE_MENU: ServicoPlanoId[] = [
+  'publicidade',
+  'publicidade_mobilidade',
+  'publicidade_hospedagem',
+  'publicidade_ecossistema',
+]
+
 const MENU_SERVICO: Record<MenuEmpresaId, ServicoPlanoId | null> = {
   'feed-stories': 'pagina_rede_social',
   'cadastrar-comissao': 'pagina_rede_social',
@@ -77,6 +85,9 @@ export function empresaPlanoOuDegustacaoAtivo(servicos: readonly string[]): bool
 
 /** Item do menu lateral: liberado para uso quando o serviço está no plano/degustação. */
 export function menuEmpresaLiberado(menuId: MenuEmpresaId, servicos: readonly string[]): boolean {
+  if (menuId === 'publicidade') {
+    return SERVICOS_PUBLICIDADE_MENU.some((servico) => empresaTemServico(servicos, servico))
+  }
   const servico = MENU_SERVICO[menuId]
   if (servico === null) return true
   return empresaTemServico(servicos, servico)
@@ -102,14 +113,49 @@ export function publicidadeHomeLiberada(servicos: readonly string[]): boolean {
   return empresaTemServico(servicos, 'publicidade')
 }
 
-/** Catálogo Publicidade Externa: só com plano contratado (não em degustação). */
+type PublicidadeFisicaOpts = { emDegustacao: boolean; assinaturaContratadaVigente: boolean }
+
+/** Catálogo presencial: exige plano contratado. Não entra na degustação. */
+function publicidadeFisicaLiberada(
+  servicos: readonly string[],
+  servico: ServicoPlanoId,
+  opts: PublicidadeFisicaOpts,
+): boolean {
+  if (opts.emDegustacao || !opts.assinaturaContratadaVigente) return false
+  return empresaTemServico(servicos, servico)
+}
+
+export function publicidadeMobilidadeLiberada(
+  servicos: readonly string[],
+  opts: PublicidadeFisicaOpts,
+): boolean {
+  return publicidadeFisicaLiberada(servicos, 'publicidade_mobilidade', opts)
+}
+
+export function publicidadeHospedagemLiberada(
+  servicos: readonly string[],
+  opts: PublicidadeFisicaOpts,
+): boolean {
+  return publicidadeFisicaLiberada(servicos, 'publicidade_hospedagem', opts)
+}
+
+export function publicidadeEcossistemaLiberada(
+  servicos: readonly string[],
+  opts: PublicidadeFisicaOpts,
+): boolean {
+  return publicidadeFisicaLiberada(servicos, 'publicidade_ecossistema', opts)
+}
+
+/** Alguma seção física do catálogo (mobilidade, hospedagem ou ecossistema). */
 export function publicidadeExternaLiberada(
   servicos: readonly string[],
-  opts: { emDegustacao: boolean; assinaturaContratadaVigente: boolean },
+  opts: PublicidadeFisicaOpts,
 ): boolean {
-  if (!empresaTemServico(servicos, 'publicidade')) return false
-  if (opts.emDegustacao) return false
-  return opts.assinaturaContratadaVigente
+  return (
+    publicidadeMobilidadeLiberada(servicos, opts) ||
+    publicidadeHospedagemLiberada(servicos, opts) ||
+    publicidadeEcossistemaLiberada(servicos, opts)
+  )
 }
 
 export function resolverServicosDoPlano(

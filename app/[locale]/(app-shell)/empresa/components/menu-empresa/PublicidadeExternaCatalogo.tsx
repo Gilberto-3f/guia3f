@@ -79,7 +79,7 @@ function CarrosselFotos({ fotos }: { fotos: string[] }) {
   )
 }
 
-export default function PublicidadeExternaCatalogo() {
+export default function PublicidadeExternaCatalogo({ mostrarContato = true }: { mostrarContato?: boolean }) {
   const [cards, setCards] = useState<PublicidadeExternaCard[]>([])
   const [whatsapp, setWhatsapp] = useState<string | null>(null)
   const [carregando, setCarregando] = useState(true)
@@ -151,7 +151,7 @@ export default function PublicidadeExternaCatalogo() {
         )
       })}
 
-      {whatsapp ? (
+      {mostrarContato && whatsapp ? (
         <div className="space-y-3 pt-2 text-center">
           <p className="text-sm font-semibold text-gray-800">Fale conosco:</p>
           <button

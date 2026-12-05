@@ -10,8 +10,11 @@ import {
   menuEmpresaVisivel,
   normalizarPlanoSlug,
   planoEmpresaReconhecidoNoCatalogo,
+  publicidadeEcossistemaLiberada,
   publicidadeExternaLiberada,
   publicidadeHomeLiberada,
+  publicidadeHospedagemLiberada,
+  publicidadeMobilidadeLiberada,
   resolverServicosEmpresa,
   type AbaDashboardEmpresa,
   type FeatureEmpresaId,
@@ -306,18 +309,37 @@ export function useEmpresaServicosPlano(
     [servicosPublicos],
   )
 
+  const optsPublicidadeFisica = useMemo(
+    () => ({
+      emDegustacao: degustacaoAtiva,
+      assinaturaContratadaVigente: assinaturaContratadaVigenteFlag,
+    }),
+    [assinaturaContratadaVigenteFlag, degustacaoAtiva],
+  )
+
   const temPublicidadeHome = useCallback(
     () => publicidadeHomeLiberada(servicos),
     [servicos],
   )
 
+  const temPublicidadeMobilidade = useCallback(
+    () => publicidadeMobilidadeLiberada(servicos, optsPublicidadeFisica),
+    [optsPublicidadeFisica, servicos],
+  )
+
+  const temPublicidadeHospedagem = useCallback(
+    () => publicidadeHospedagemLiberada(servicos, optsPublicidadeFisica),
+    [optsPublicidadeFisica, servicos],
+  )
+
+  const temPublicidadeEcossistema = useCallback(
+    () => publicidadeEcossistemaLiberada(servicos, optsPublicidadeFisica),
+    [optsPublicidadeFisica, servicos],
+  )
+
   const temPublicidadeExterna = useCallback(
-    () =>
-      publicidadeExternaLiberada(servicos, {
-        emDegustacao: degustacaoAtiva,
-        assinaturaContratadaVigente: assinaturaContratadaVigenteFlag,
-      }),
-    [assinaturaContratadaVigenteFlag, degustacaoAtiva, servicos],
+    () => publicidadeExternaLiberada(servicos, optsPublicidadeFisica),
+    [optsPublicidadeFisica, servicos],
   )
 
   const lembreteVencimentoPlano = useMemo(
@@ -357,6 +379,9 @@ export function useEmpresaServicosPlano(
       featureLiberada,
       featurePublicaLiberada,
       temPublicidadeHome,
+      temPublicidadeMobilidade,
+      temPublicidadeHospedagem,
+      temPublicidadeEcossistema,
       temPublicidadeExterna,
       refetch: carregar,
     }),
@@ -377,8 +402,11 @@ export function useEmpresaServicosPlano(
       menuVisivel,
       servicos,
       servicosPublicos,
+      temPublicidadeEcossistema,
       temPublicidadeExterna,
       temPublicidadeHome,
+      temPublicidadeHospedagem,
+      temPublicidadeMobilidade,
       temServico,
     ],
   )

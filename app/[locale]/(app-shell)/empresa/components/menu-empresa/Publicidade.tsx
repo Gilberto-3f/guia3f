@@ -39,7 +39,9 @@ export default function Publicidade() {
   const {
     loading: planoLoading,
     temPublicidadeHome,
-    temPublicidadeExterna,
+    temPublicidadeMobilidade,
+    temPublicidadeHospedagem,
+    temPublicidadeEcossistema,
     degustacaoAtiva,
   } = useEmpresaServicosPlano(empresa?.plano, empresa?.id, {
     aguardarEmpresa: !empresa?.id,
@@ -61,7 +63,9 @@ export default function Publicidade() {
   const [arteFile, setArteFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [secHome, setSecHome] = useState(true)
-  const [secExterna, setSecExterna] = useState(false)
+  const [secMobilidade, setSecMobilidade] = useState(false)
+  const [secHospedagem, setSecHospedagem] = useState(false)
+  const [secEcossistema, setSecEcossistema] = useState(false)
   const previewRevokeRef = useRef<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -175,16 +179,25 @@ export default function Publicidade() {
     )
   }
 
-  if (!temPublicidadeHome()) {
+  const homeLiberada = temPublicidadeHome()
+  const mobilidadeLiberada = temPublicidadeMobilidade()
+  const hospedagemLiberada = temPublicidadeHospedagem()
+  const ecossistemaLiberada = temPublicidadeEcossistema()
+  const catalogoLiberado = mobilidadeLiberada || hospedagemLiberada || ecossistemaLiberada
+
+  if (!homeLiberada && !catalogoLiberado) {
     return (
       <div className="pt-4">
-        <AvisoPlanoEmpresaBloqueado mensagem="A publicidade faz parte do plano contratado. Confira os planos disponíveis no canal Financeiro." />
+        <AvisoPlanoEmpresaBloqueado
+          mensagem={
+            degustacaoAtiva
+              ? 'Na degustação, só o banner da Home entra quando o plano de degustação inclui esse serviço. O catálogo presencial exige plano contratado.'
+              : 'A publicidade faz parte do plano contratado. Confira os planos disponíveis no canal Financeiro.'
+          }
+        />
       </div>
     )
   }
-
-  const homeLiberada = temPublicidadeHome()
-  const externaLiberada = temPublicidadeExterna()
 
   return (
     <div>
@@ -315,24 +328,43 @@ export default function Publicidade() {
           </SecaoChevron>
           ) : null}
 
-          <SecaoChevron
-            titulo="Publicidade Externa"
-            aberta={secExterna}
-            onToggle={() => setSecExterna((v) => !v)}
-          >
-            {externaLiberada ? (
+          {mobilidadeLiberada ? (
+            <SecaoChevron
+              titulo="Mobilidade"
+              aberta={secMobilidade}
+              onToggle={() => setSecMobilidade((v) => !v)}
+            >
+              <p className="mb-3 text-sm text-gray-700">
+                Publicidade interna e externa em veículos de profissionais parceiros da região.
+              </p>
+              <PublicidadeExternaCatalogo mostrarContato={!hospedagemLiberada && !ecossistemaLiberada} />
+            </SecaoChevron>
+          ) : null}
+          {hospedagemLiberada ? (
+            <SecaoChevron
+              titulo="Hospedagem"
+              aberta={secHospedagem}
+              onToggle={() => setSecHospedagem((v) => !v)}
+            >
+              <p className="mb-3 text-sm text-gray-700">
+                Publicidade em acomodações de anfitriões parceiros.
+              </p>
+              <PublicidadeExternaCatalogo mostrarContato={!ecossistemaLiberada} />
+            </SecaoChevron>
+          ) : null}
+          {ecossistemaLiberada ? (
+            <SecaoChevron
+              titulo="Ecossistema"
+              aberta={secEcossistema}
+              onToggle={() => setSecEcossistema((v) => !v)}
+            >
+              <p className="mb-3 text-sm text-gray-700">
+                Publicidade interna e externa em veículos de profissionais parceiros e publicidade em
+                acomodações de anfitriões parceiros.
+              </p>
               <PublicidadeExternaCatalogo />
-            ) : (
-              <AvisoPlanoEmpresaBloqueado
-                compact
-                mensagem={
-                  degustacaoAtiva
-                    ? 'Na degustação, a propaganda na Home está liberada. O catálogo Publicidade Externa exige plano contratado (não disponível em degustação).'
-                    : 'O catálogo Publicidade Externa exige plano contratado e vigente.'
-                }
-              />
-            )}
-          </SecaoChevron>
+            </SecaoChevron>
+          ) : null}
         </div>
       ) : (
         <div className="mt-4 rounded-lg border bg-white p-4">
