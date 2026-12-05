@@ -102,17 +102,15 @@ export function usePublicidade(empresaId: string | null) {
   const desativarAnuncio = useCallback(
     async (anuncioId: string) => {
       if (!empresaId) throw new Error('Empresa não identificada')
-      const { data: atualizados, error: upErr } = await supabase
-        .from('anuncios')
-        .update({ status: 'inativo' })
-        .eq('id', anuncioId)
-        .eq('empresa_id', empresaId)
-        .eq('tipo', 'home')
-        .eq('status', 'ativo')
-        .select('id')
-      if (upErr) throw upErr
-      if (!atualizados || atualizados.length === 0) {
-        throw new Error('Este anúncio não está ativo ou já foi finalizado.')
+      const res = await fetch('/api/empresa/anuncios/finalizar', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ anuncio_id: anuncioId }),
+      })
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'Não foi possível finalizar o anúncio.')
       }
       await fetchDados()
     },

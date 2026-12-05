@@ -181,10 +181,19 @@ function SlideEnvoltorio({ anuncio, children }: { anuncio: AnuncioSlide; childre
   )
 }
 
+/** Banner institucional (ADM) antes dos anúncios de empresa. A ordem interna de cada grupo permanece. */
+function ordenarAdmPrimeiro(slides: AnuncioSlide[]): AnuncioSlide[] {
+  const adm = slides.filter((s) => !s.empresa_id)
+  const resto = slides.filter((s) => s.empresa_id)
+  if (adm.length === 0) return slides
+  return [...adm, ...resto]
+}
+
 /** Próximo índice após o último visto neste eco (round-robin). Sem last → aleatório se houver vários. */
 function indiceInicialRotacao(slides: AnuncioSlide[], ecoId: string): number {
   if (slides.length === 0) return 0
   if (slides.length === 1) return 0
+  if (slides.some((s) => !s.empresa_id)) return 0
   try {
     const lastId = ecoId ? sessionStorage.getItem(chaveLastHome(ecoId)) : null
     if (!lastId) {
@@ -269,7 +278,7 @@ export default function PublicidadeHome() {
     try {
       const cached = slidesDesdeCache(sessionStorage.getItem(chaveCacheHome(ecoId)))
       if (cached && cached.length > 0) {
-        aplicarSlides(cached)
+        aplicarSlides(ordenarAdmPrimeiro(cached))
         setCarregando(false)
       } else {
         setAnuncios([])
@@ -344,8 +353,9 @@ export default function PublicidadeHome() {
             if (emp) return noEco.has(emp) && vigentes.has(emp)
             return Boolean(s.ecossistema_id) && s.ecossistema_id === ecoId
           })
-        gravarCacheHome(ecoId, slides)
-        aplicarSlides(slides)
+        const ordenados = ordenarAdmPrimeiro(slides)
+        gravarCacheHome(ecoId, ordenados)
+        aplicarSlides(ordenados)
       }
       setCarregando(false)
     }
