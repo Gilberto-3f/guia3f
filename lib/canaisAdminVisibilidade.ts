@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { nomeNormCanal } from '@/lib/rotulosCanaisAdministracao'
-import { contarNaoLidasEcossistemaAdm } from '@/lib/ecossistemaConversas'
+import {
+  contarNaoLidasEcossistemaAdmPorConversas,
+  listarConversasAbertasAdmEcossistema,
+} from '@/lib/ecossistemaConversas'
 import { filtrarCanaisDoBloco } from '@/lib/canaisEcossistema'
 import { resolverIdBlocoCanaisAdm } from '@/lib/ecossistemaCanaisAdm'
 
@@ -98,7 +101,9 @@ export async function contarMensagensNaoLidasInboxAdmin(
 
   if (ecossistema) {
     const ecoInbox = canalRow?.ecossistema_id != null ? String(canalRow.ecossistema_id) : null
-    return contarNaoLidasEcossistemaAdm(supabase, adminUserId, vistoMs, ecoInbox)
+    const abertas = await listarConversasAbertasAdmEcossistema(supabase, { ecossistemaId: ecoInbox })
+    const porConversa = await contarNaoLidasEcossistemaAdmPorConversas(supabase, adminUserId, abertas)
+    return Object.values(porConversa).reduce((soma, n) => soma + n, 0)
   }
 
   const desde = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000).toISOString()

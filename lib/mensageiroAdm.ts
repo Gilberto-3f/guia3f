@@ -8,6 +8,10 @@ import {
 } from '@/lib/canaisEcossistema'
 import { resolverEcoCanaisDaEmpresa } from '@/lib/ecoCanaisPorCidade'
 import { resolverIdBlocoCanaisAdm } from '@/lib/ecossistemaCanaisAdm'
+import {
+  abrirConversaEcossistemaMembro,
+  enviarMensagemEcossistema,
+} from '@/lib/ecossistemaConversas'
 import { formatarDataCurtaAgendamento } from '@/lib/financeiroAvisosAdmHub'
 import { nomeNormCanal } from '@/lib/rotulosCanaisAdministracao'
 
@@ -132,6 +136,23 @@ export async function enviarAvisoVerificacaoCadastroMensageiroEco(
     emp.nome_usuario != null ? String(emp.nome_usuario) : '',
     enviadoEm,
   )
+
+  const conversa = await abrirConversaEcossistemaMembro(supabase, {
+    membroUsuarioId: usuarioId,
+    membroTipo: 'empresa',
+    assunto: 'Verificação de cadastro',
+    ecossistemaId: bloco.id,
+  })
+  if (!conversa.ok || !conversa.conversa) {
+    return { ok: false, error: conversa.error ?? 'Não foi possível abrir o chat da empresa.' }
+  }
+
+  const enviada = await enviarMensagemEcossistema(supabase, {
+    conversaId: conversa.conversa.id,
+    remetenteId: usuarioId,
+    texto,
+  })
+  if (!enviada.ok) return { ok: false, error: enviada.error }
 
   const { error } = await supabase.from('mensagens_canal').insert({
     canal_id: canal.id,
