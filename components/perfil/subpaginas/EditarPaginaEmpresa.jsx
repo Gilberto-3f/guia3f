@@ -8,8 +8,14 @@ import { sanitizarPalavrasChave, MAX_PALAVRAS_CHAVE } from '@/lib/palavrasChaveG
 import { resolverCoordsEmpresa } from '@/lib/empresaCoordsBackfill'
 import { invalidarCachePresencaPublicaGlobal } from '@/lib/empresaPresencaPublica'
 import BotaoInfoPopup from '@/components/ui/BotaoInfoPopup'
+import { cidadeDoCatalogo } from '@/lib/ecossistemas'
 
-const CIDADES = ['Foz do Iguaçu', 'Ciudad del Este', 'Puerto Iguazú']
+/** Rótulo da cidade gravada no cadastro. O valor salvo no banco não muda. */
+function rotuloCidadeCadastro(cidade) {
+  const raw = String(cidade ?? '').trim()
+  if (!raw) return ''
+  return cidadeDoCatalogo(raw)?.label ?? raw
+}
 
 const DIAS_SEMANA_EDIT = [
   { key: 'segunda', label: 'Segunda-feira' },
@@ -91,7 +97,7 @@ function formFromEmpresa(empresa) {
     username: String(empresa.nome_usuario ?? '')
       .replace(/^@+/, '')
       .replace(/\s/g, ''),
-    cidade: String(empresa.cidade ?? CIDADES[0]),
+    cidade: String(empresa.cidade ?? ''),
     endereco: String(empresa.endereco ?? ''),
     bairro: String(empresa.bairro ?? ''),
     telefone: String(empresa.telefone ?? ''),
@@ -415,7 +421,7 @@ export default function EditarPaginaEmpresa({ empresa, empresaId, onSalvo }) {
         return
       }
       if (!formData.cidade.trim()) {
-        setMsgErro('Selecione a cidade.')
+        setMsgErro('A cidade escolhida no cadastro não foi encontrada.')
         return
       }
       if (!descricaoCurta) {
@@ -585,17 +591,12 @@ export default function EditarPaginaEmpresa({ empresa, empresaId, onSalvo }) {
           onChange={(e) => setFormData((p) => ({ ...p, bairro: e.target.value }))}
           className="w-full rounded-lg border border-gray-200 p-2 text-sm"
         />
-        <select
-          value={formData.cidade}
-          onChange={(e) => setFormData((p) => ({ ...p, cidade: e.target.value }))}
-          className="w-full rounded-lg border border-gray-200 p-2 text-sm"
+        <p
+          className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-sm text-gray-800"
+          aria-label="Cidade do cadastro"
         >
-          {CIDADES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          {rotuloCidadeCadastro(formData.cidade) || 'Cidade não informada'}
+        </p>
       </section>
 
       <section className="space-y-3">
