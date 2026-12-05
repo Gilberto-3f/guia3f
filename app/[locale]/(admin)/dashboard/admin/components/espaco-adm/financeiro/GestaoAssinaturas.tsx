@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BadgeCheck, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import AvatarImage from '@/components/AvatarImage'
+import { openWhatsAppChat } from '@/lib/whatsapp-empresa'
 import { usePermissao } from '../../../hooks/usePermissao'
 
 type AbaGestao = 'solicitacoes' | 'assinantes'
@@ -212,7 +213,24 @@ function DetalheAssinatura({ item }: { item: ItemGestaoAssinatura }) {
         <p className="text-xs text-gray-600">Responsável: {item.visita_responsavel_nome}</p>
       ) : null}
       {item.visita_responsavel_whatsapp ? (
-        <p className="text-xs text-gray-600">WhatsApp: {item.visita_responsavel_whatsapp}</p>
+        <p className="flex items-center gap-2 text-xs text-gray-600">
+          <span className="min-w-0 break-all">WhatsApp: {item.visita_responsavel_whatsapp}</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (!openWhatsAppChat(item.visita_responsavel_whatsapp)) {
+                window.alert('Não foi possível abrir o WhatsApp.')
+              }
+            }}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white"
+            aria-label="Abrir conversa no WhatsApp"
+            title="Abrir conversa no WhatsApp"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden>
+              <path d="M20.5 3.5A11 11 0 0 0 2.1 17.1L1 23l6.1-1.6A11 11 0 0 0 20.5 3.5zm-8.5 17a9.1 9.1 0 0 1-4.6-1.3l-.3-.2-3.6 1 1-3.5-.2-.4A9.1 9.1 0 1 1 12 20.5zm5-6.8c-.3-.1-1.6-.8-1.8-.9s-.4-.1-.6.1-.7.9-.8 1-.3.2-.6.1a7.4 7.4 0 0 1-2.2-1.4 8.2 8.2 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.2-.3a.5.5 0 0 0 0-.5l-.9-2.1c-.2-.5-.5-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4.1 5.3 5.3 0 0 0 2.6.7 2.8 2.8 0 0 0 1.9-.9 2.3 2.3 0 0 0 .5-1.6c0-.2 0-.3-.1-.4s-.3-.2-.6-.3z" />
+            </svg>
+          </button>
+        </p>
       ) : null}
       {lembreteVencimento ? (
         <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-900">
