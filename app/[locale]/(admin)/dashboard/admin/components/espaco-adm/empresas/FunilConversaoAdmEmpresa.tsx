@@ -11,6 +11,7 @@ import CardVendas from '@/app/[locale]/(app-shell)/dashboard/empresa/components/
 import RelatorioDetalhado from '@/app/[locale]/(app-shell)/dashboard/empresa/components/funil-conversao/RelatorioDetalhado'
 import CheckVerificado from '@/components/CheckVerificado'
 import { labelEtapaFunil } from '@/app/[locale]/(app-shell)/dashboard/empresa/components/funil-conversao/labelEtapaFunil'
+import { useCategoriasFunilDaCidade } from '@/app/[locale]/(app-shell)/dashboard/empresa/hooks/useCategoriasFunilDaCidade'
 
 /** Números com 3+ dígitos (≥ 100) ocultam o ícone no funil ADM mobile. */
 function funilAdmOcultarIcone(valor: number): boolean {
@@ -43,12 +44,14 @@ export function FunilConversaoAdmEmpresa({
   username,
   verificado = false,
   periodo,
+  cidade,
 }: {
   empresaId: string
   empresaUsuarioId: string | null
   username: string
   verificado?: boolean
   periodo: Periodo
+  cidade?: string | null
 }) {
   const {
     dados,
@@ -63,6 +66,7 @@ export function FunilConversaoAdmEmpresa({
     carregarDetalhes,
   } = useFunilConversao(empresaId, empresaUsuarioId, periodo)
 
+  const categoriasPermitidas = useCategoriasFunilDaCidade(cidade ?? '')
   const [detalheAberto, setDetalheAberto] = useState<DetalheEtapa>(null)
 
   const toggleDetalhe = (etapa: Exclude<DetalheEtapa, null>) => {
@@ -199,6 +203,7 @@ export function FunilConversaoAdmEmpresa({
               profissionaisVistos={new Set()}
               onPastaVista={() => {}}
               onProfissionalVisto={() => {}}
+              categoriasPermitidas={categoriasPermitidas}
             />
           ) : null}
           {detalheAberto === 'pax' && detalhesLoading !== 'pax' ? (
@@ -209,6 +214,7 @@ export function FunilConversaoAdmEmpresa({
               profissionaisVistos={new Set()}
               onPastaVista={() => {}}
               onProfissionalVisto={() => {}}
+              categoriasPermitidas={categoriasPermitidas}
             />
           ) : null}
           {detalheAberto === 'vendas' && detalhesLoading !== 'vendas' ? (
@@ -220,6 +226,7 @@ export function FunilConversaoAdmEmpresa({
               profissionaisVistos={new Set()}
               onPastaVista={() => {}}
               onProfissionalVisto={() => {}}
+              categoriasPermitidas={categoriasPermitidas}
             />
           ) : null}
         </RelatorioDetalhado>

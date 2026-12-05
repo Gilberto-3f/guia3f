@@ -17,6 +17,7 @@ import RelatorioDetalhado from './RelatorioDetalhado'
 import ExportarRelatorio from '../shared/ExportarRelatorio'
 import CheckVerificado from '@/components/CheckVerificado'
 import { funilModoCompacto, labelEtapaFunil } from './labelEtapaFunil'
+import { useCategoriasFunilDaCidade } from '../../hooks/useCategoriasFunilDaCidade'
 
 interface Props {
   periodo: Periodo
@@ -46,6 +47,7 @@ const CLIP_FUNIL = 'polygon(0% 0%, 100% 0%, 72% 100%, 28% 100%)'
 export default function FunilConversao({ periodo }: Props) {
   const { dados: empresa, loading: empresaLoading } = useDashboardEmpresa()
   const empresaId = empresa?.id ?? null
+  const categoriasPermitidas = useCategoriasFunilDaCidade(empresaLoading ? null : (empresa?.cidade ?? ''))
 
   const {
     dados,
@@ -288,6 +290,7 @@ export default function FunilConversao({ periodo }: Props) {
               profissionaisVistos={profissionaisVistos}
               onPastaVista={marcarPastaVista}
               onProfissionalVisto={marcarProfissionalVisto}
+              categoriasPermitidas={categoriasPermitidas}
             />
           ) : null}
           {detalheAberto === 'pax' && detalhesLoading !== 'pax' ? (
@@ -298,6 +301,7 @@ export default function FunilConversao({ periodo }: Props) {
               profissionaisVistos={profissionaisVistos}
               onPastaVista={marcarPastaVista}
               onProfissionalVisto={marcarProfissionalVisto}
+              categoriasPermitidas={categoriasPermitidas}
             />
           ) : null}
           {detalheAberto === 'vendas' && detalhesLoading !== 'vendas' ? (
@@ -309,6 +313,7 @@ export default function FunilConversao({ periodo }: Props) {
               profissionaisVistos={profissionaisVistos}
               onPastaVista={marcarPastaVista}
               onProfissionalVisto={marcarProfissionalVisto}
+              categoriasPermitidas={categoriasPermitidas}
             />
           ) : null}
         </RelatorioDetalhado>

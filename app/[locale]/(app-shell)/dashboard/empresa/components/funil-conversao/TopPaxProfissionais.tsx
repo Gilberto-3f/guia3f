@@ -1,6 +1,7 @@
 'use client'
 
 import type { PaxProfissional } from '../../types/dashboard.types'
+import type { CategoriaProfissionalFunil } from './categoriasProfissionalFunil'
 import LinhaProfissionalPax from './LinhaProfissionalPax'
 import RelatorioPastasCategoria from './RelatorioPastasCategoria'
 
@@ -11,6 +12,7 @@ interface Props {
   profissionaisVistos?: Set<string>
   onPastaVista?: (categoria: string) => void
   onProfissionalVisto?: (profissionalId: string) => void
+  categoriasPermitidas?: readonly CategoriaProfissionalFunil[] | null
 }
 
 export default function TopPaxProfissionais({
@@ -20,9 +22,11 @@ export default function TopPaxProfissionais({
   profissionaisVistos,
   onPastaVista,
   onProfissionalVisto,
+  categoriasPermitidas,
 }: Props) {
   return (
     <RelatorioPastasCategoria
+      categoriasPermitidas={categoriasPermitidas}
       prefixoId="pax"
       items={paxPorProfissional}
       referenciaVistoEm={referenciaVistoEm}

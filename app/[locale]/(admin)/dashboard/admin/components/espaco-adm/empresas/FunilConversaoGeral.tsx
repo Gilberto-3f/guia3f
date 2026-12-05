@@ -73,6 +73,7 @@ function CardEmpresaFunil({
             username={emp.username}
             verificado={emp.verificado}
             periodo={periodo}
+            cidade={emp.cidade}
           />
         </div>
       ) : null}

@@ -35,6 +35,8 @@ interface Props<T extends ProfissionalComCategoria> {
   onProfissionalVisto?: (profissionalId: string) => void
   modoContagem?: ModoContagem
   rotuloBloco: string
+  /** `null` = catálogo do ecossistema ainda carregando. Omitido = as cinco categorias. */
+  categoriasPermitidas?: readonly CategoriaProfissionalFunil[] | null
   renderLinha: (item: T, naoLidas: number, onProfissionalVisto?: () => void, posicao?: number) => ReactNode
 }
 
@@ -56,6 +58,7 @@ export default function RelatorioPastasCategoria<T extends ProfissionalComCatego
   onProfissionalVisto,
   modoContagem = 'eventos',
   rotuloBloco,
+  categoriasPermitidas,
   renderLinha,
 }: Props<T>) {
   const [pastaAberta, setPastaAberta] = useState<string | null>(null)
@@ -66,7 +69,12 @@ export default function RelatorioPastasCategoria<T extends ProfissionalComCatego
     CATEGORIAS_ORDEM.map((cat) => [cat, (porCategoria[cat] ?? []).reduce((sum, i) => sum + i.total, 0)]),
   ) as Record<CategoriaProfissionalFunil, number>
 
-  const categoriasRanking = ordenarCategoriasRanking(totaisPorCategoria)
+  const categoriasRanking = ordenarCategoriasRanking(
+    totaisPorCategoria,
+    categoriasPermitidas ?? undefined,
+  )
+
+  if (categoriasPermitidas === null) return null
 
   const togglePasta = (categoria: string) => {
     setPastaAberta((atual) => {

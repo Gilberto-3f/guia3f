@@ -18,6 +18,8 @@ import {
 } from '@/lib/comissoesBeneficiosInfo'
 import type { TipoBeneficioComissao } from '@/lib/comissoesBeneficiosInfo'
 import { supabase } from '@/lib/supabase'
+import { useCategoriasFunilDaCidade } from '@/app/[locale]/(app-shell)/dashboard/empresa/hooks/useCategoriasFunilDaCidade'
+import { slugDaCategoriaFunil } from '@/app/[locale]/(app-shell)/dashboard/empresa/components/funil-conversao/categoriasProfissionalFunil'
 
 const COMUNIDADES = [
   { label: 'Motorista de APP', iconeKey: 'motorista_app' },
@@ -131,11 +133,13 @@ export default function CadastrarComissao() {
     ofertaAtivaId: string
   } | null>(null)
 
+  const categoriasDoEco = useCategoriasFunilDaCidade(empresa ? empresa.cidade : null)
   const ofertasAtivasPorComunidade = useMemo(() => mapaOfertasAtivasPorComunidade(ofertas), [ofertas])
-  const comunidadesVisiveis = useMemo(
-    () => comunidadesParaCadastro(ehEmpresaHospedagem),
-    [ehEmpresaHospedagem]
-  )
+  const comunidadesVisiveis = useMemo(() => {
+    if (!categoriasDoEco) return []
+    const slugs = new Set(categoriasDoEco.map((cat) => slugDaCategoriaFunil(cat)))
+    return comunidadesParaCadastro(ehEmpresaHospedagem).filter((c) => slugs.has(c.iconeKey))
+  }, [categoriasDoEco, ehEmpresaHospedagem])
 
   const carregar = useCallback(async () => {
     if (!empresaId) {
@@ -724,6 +728,9 @@ export default function CadastrarComissao() {
       {aba === 'comissao' ? (
         <div className="mt-4 space-y-2">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Comunidades</p>
+          {!categoriasDoEco ? (
+            <p className="py-6 text-center text-sm text-gray-500">Carregando comunidades do ecossistema…</p>
+          ) : null}
           {comunidadesVisiveis.map(({ label, iconeKey }) => {
             const aberta = comunidadesAbertas[label]
             const ofertaAtiva = ofertasAtivasPorComunidade.get(label)

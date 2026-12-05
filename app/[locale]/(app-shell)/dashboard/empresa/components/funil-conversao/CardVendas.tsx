@@ -1,6 +1,7 @@
 'use client'
 
 import type { VendaProfissional } from '../../types/dashboard.types'
+import type { CategoriaProfissionalFunil } from './categoriasProfissionalFunil'
 import LinhaProfissionalVenda from './LinhaProfissionalVenda'
 import RelatorioPastasCategoria from './RelatorioPastasCategoria'
 
@@ -12,6 +13,7 @@ interface Props {
   profissionaisVistos?: Set<string>
   onPastaVista?: (categoria: string) => void
   onProfissionalVisto?: (profissionalId: string) => void
+  categoriasPermitidas?: readonly CategoriaProfissionalFunil[] | null
 }
 
 export default function CardVendas({
@@ -22,10 +24,12 @@ export default function CardVendas({
   profissionaisVistos,
   onPastaVista,
   onProfissionalVisto,
+  categoriasPermitidas,
 }: Props) {
   return (
     <div className="space-y-3">
       <RelatorioPastasCategoria
+        categoriasPermitidas={categoriasPermitidas}
         prefixoId="venda"
         items={vendasPorProfissional}
         referenciaVistoEm={referenciaVistoEm}

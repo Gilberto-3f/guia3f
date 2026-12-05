@@ -1,4 +1,5 @@
 import { Bus, Car, Compass, Hotel, Smartphone, type LucideIcon } from 'lucide-react'
+import { slugComunidadeOferecidoNoBloco } from '@/lib/ecossistemas'
 
 export const CATEGORIAS_ORDEM = ['apps', 'vans', 'guias', 'taxistas', 'anfitrioes'] as const
 
@@ -10,6 +11,26 @@ export const CATEGORIAS_CONFIG: Record<CategoriaProfissionalFunil, { label: stri
   guias: { label: 'Guias de Turismo', Icon: Compass },
   taxistas: { label: 'Taxistas', Icon: Car },
   anfitrioes: { label: 'Anfitriões', Icon: Hotel },
+}
+
+const SLUG_POR_CATEGORIA_FUNIL: Record<CategoriaProfissionalFunil, string> = {
+  apps: 'motorista_app',
+  vans: 'van',
+  guias: 'guia',
+  taxistas: 'taxista',
+  anfitrioes: 'anfitriao',
+}
+
+/** Categorias do funil que o ecossistema oferece (mesma regra dos canais). Sem bloco, as cinco. */
+export function categoriasFunilDoBloco(
+  bloco: { categorias_mobilidade?: unknown } | null | undefined,
+): CategoriaProfissionalFunil[] {
+  if (bloco == null) return [...CATEGORIAS_ORDEM]
+  return CATEGORIAS_ORDEM.filter((cat) => slugComunidadeOferecidoNoBloco(SLUG_POR_CATEGORIA_FUNIL[cat], bloco))
+}
+
+export function slugDaCategoriaFunil(cat: CategoriaProfissionalFunil): string {
+  return SLUG_POR_CATEGORIA_FUNIL[cat]
 }
 
 export function normalizarCategoriaProfissionalSlug(raw: string): CategoriaProfissionalFunil | null {
@@ -53,12 +74,16 @@ export function agruparPorCategoria<T extends { categoria: string; total: number
 /** Ordena comunidades por total (ranking); empate mantém ordem padrão. */
 export function ordenarCategoriasRanking(
   totais: Partial<Record<CategoriaProfissionalFunil, number>>,
+  permitidas?: readonly CategoriaProfissionalFunil[],
 ): { categoria: CategoriaProfissionalFunil; total: number }[] {
-  return CATEGORIAS_ORDEM.map((categoria) => ({
-    categoria,
-    total: totais[categoria] ?? 0,
-  })).sort((a, b) => {
-    if (b.total !== a.total) return b.total - a.total
-    return CATEGORIAS_ORDEM.indexOf(a.categoria) - CATEGORIAS_ORDEM.indexOf(b.categoria)
-  })
+  const ordem = permitidas ?? CATEGORIAS_ORDEM
+  return ordem
+    .map((categoria) => ({
+      categoria,
+      total: totais[categoria] ?? 0,
+    }))
+    .sort((a, b) => {
+      if (b.total !== a.total) return b.total - a.total
+      return ordem.indexOf(a.categoria) - ordem.indexOf(b.categoria)
+    })
 }

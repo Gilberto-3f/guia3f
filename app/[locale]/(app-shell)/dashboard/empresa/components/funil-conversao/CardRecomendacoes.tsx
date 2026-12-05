@@ -17,6 +17,7 @@ import LinhaProfissionalRecomendacaoPrato from './LinhaProfissionalRecomendacaoP
 import LinhaProfissionalRecomendacaoServico from './LinhaProfissionalRecomendacaoServico'
 import LinhaProfissionalRecomendacaoTicket from './LinhaProfissionalRecomendacaoTicket'
 import RelatorioPastasCategoria from './RelatorioPastasCategoria'
+import type { CategoriaProfissionalFunil } from './categoriasProfissionalFunil'
 
 const VERDE = '#00D443'
 
@@ -36,6 +37,7 @@ interface Props {
   profissionaisVistos?: Set<string>
   onPastaVista?: (categoria: string) => void
   onProfissionalVisto?: (profissionalId: string) => void
+  categoriasPermitidas?: readonly CategoriaProfissionalFunil[] | null
 }
 
 function contarNaoLidasAba(
@@ -68,6 +70,7 @@ export default function CardRecomendacoes({
   profissionaisVistos,
   onPastaVista,
   onProfissionalVisto,
+  categoriasPermitidas,
 }: Props) {
   const temProdutos = recomendacoesProduto.length > 0
   const temCardapio = empresaEhGastronomia || recomendacoesPrato.length > 0
@@ -166,6 +169,7 @@ export default function CardRecomendacoes({
 
       {!temAbasExtra || aba === 'pagina' ? (
         <RelatorioPastasCategoria
+          categoriasPermitidas={categoriasPermitidas}
           prefixoId="rec"
           items={recomendacoes}
           referenciaVistoEm={referenciaVistoEm}
@@ -189,6 +193,7 @@ export default function CardRecomendacoes({
 
       {temProdutos && aba === 'produtos' ? (
         <RelatorioPastasCategoria
+          categoriasPermitidas={categoriasPermitidas}
           prefixoId="rec-prod"
           items={recomendacoesProduto}
           referenciaVistoEm={referenciaVistoEm}
@@ -228,6 +233,7 @@ export default function CardRecomendacoes({
 
       {temCardapio && aba === 'cardapio' ? (
         <RelatorioPastasCategoria
+          categoriasPermitidas={categoriasPermitidas}
           prefixoId="rec-prato"
           items={recomendacoesPrato}
           referenciaVistoEm={referenciaVistoEm}
@@ -267,6 +273,7 @@ export default function CardRecomendacoes({
 
       {temServicos && aba === 'servicos' ? (
         <RelatorioPastasCategoria
+          categoriasPermitidas={categoriasPermitidas}
           prefixoId="rec-servico"
           items={recomendacoesServico}
           referenciaVistoEm={referenciaVistoEm}
@@ -306,6 +313,7 @@ export default function CardRecomendacoes({
 
       {temTickets && aba === 'tickets' ? (
         <RelatorioPastasCategoria
+          categoriasPermitidas={categoriasPermitidas}
           prefixoId="rec-ticket"
           items={recomendacoesTicket}
           referenciaVistoEm={referenciaVistoEm}
