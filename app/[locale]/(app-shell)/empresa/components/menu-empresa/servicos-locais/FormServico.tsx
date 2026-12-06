@@ -23,6 +23,8 @@ import { faltouCampo, faltouFotosMinimas, CLS_FOTO_REJEITADA } from '@/lib/mensa
 export type FormServicoState = {
   id: string | null
   nome: string
+  /** Quando falso, o serviço é cadastrado sem preço. */
+  informarValor: boolean
   preco_usd: string
   lancarOferta: boolean
   percentual_desconto: string
@@ -39,6 +41,7 @@ export function formServicoVazio(): FormServicoState {
   return {
     id: null,
     nome: '',
+    informarValor: false,
     preco_usd: '',
     lancarOferta: false,
     percentual_desconto: '',
@@ -68,6 +71,7 @@ export function formServicoFromRow(
   return {
     id: row.id,
     nome: row.nome,
+    informarValor: precoExibicao > 0,
     preco_usd: precoStr,
     lancarOferta: pct > 0,
     percentual_desconto: pct > 0 ? String(pct) : '',
@@ -86,9 +90,11 @@ export function validarFormServico(form: FormServicoState): string | null {
   if (nome.length > NOME_SERVICO_MAX) {
     return `O nome do serviço pode ter no máximo ${NOME_SERVICO_MAX} caracteres.`
   }
-  const preco = Number(form.preco_usd.replace(',', '.'))
-  if (!Number.isFinite(preco) || preco <= 0) return faltouCampo('Valor')
-  if (form.lancarOferta) {
+  if (form.informarValor) {
+    const preco = Number(form.preco_usd.replace(',', '.'))
+    if (!Number.isFinite(preco) || preco <= 0) return faltouCampo('Valor')
+  }
+  if (form.informarValor && form.lancarOferta) {
     const pct = Number(form.percentual_desconto.replace(',', '.'))
     if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
       return faltouCampo('Percentual de desconto')
@@ -285,27 +291,49 @@ export default function FormServico({
           />
         </div>
 
-        <label className={labelCls}>
-          {labelValorFormProduto(moedaPadrao)}
-          <input
-            type="number"
-            min={0}
-            step={0.01}
-            value={form.preco_usd}
-            onChange={(e) => {
-              const next = e.target.value
-              const n = Number(String(next).replace(',', '.'))
-              const temPreco = Number.isFinite(n) && n > 0
-              onChange({
-                ...form,
-                preco_usd: next,
-                ...(temPreco ? {} : { lancarOferta: false, percentual_desconto: '' }),
-              })
-            }}
-            className={inputCls}
-            placeholder="0.00"
-          />
-        </label>
+        <div className="rounded-lg border border-gray-100 bg-[#f5f5f5] p-3">
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#001f3f]">
+            <input
+              type="checkbox"
+              checked={form.informarValor}
+              onChange={(e) => {
+                const ligado = e.target.checked
+                onChange({
+                  ...form,
+                  informarValor: ligado,
+                  ...(ligado
+                    ? {}
+                    : { preco_usd: '', lancarOferta: false, percentual_desconto: '' }),
+                })
+              }}
+              className="h-4 w-4 accent-[#0097b2]"
+            />
+            Informar Valor
+          </label>
+          {form.informarValor ? (
+            <label className={`${labelCls} mt-3`}>
+              {labelValorFormProduto(moedaPadrao)}
+              <input
+                type="number"
+                min={0}
+                step={0.01}
+                value={form.preco_usd}
+                onChange={(e) => {
+                  const next = e.target.value
+                  const n = Number(String(next).replace(',', '.'))
+                  const temPreco = Number.isFinite(n) && n > 0
+                  onChange({
+                    ...form,
+                    preco_usd: next,
+                    ...(temPreco ? {} : { lancarOferta: false, percentual_desconto: '' }),
+                  })
+                }}
+                className={inputCls}
+                placeholder="0.00"
+              />
+            </label>
+          ) : null}
+        </div>
 
         <div className="rounded-lg border border-gray-100 bg-[#f5f5f5] p-3">
           <label
@@ -328,7 +356,7 @@ export default function FormServico({
             />
             Lançar Oferta
           </label>
-          {!temPrecoValido ? (
+          {form.informarValor && !temPrecoValido ? (
             <p className="mt-1.5 text-[11px] text-gray-500">
               Informe o valor do serviço para liberar o desconto.
             </p>

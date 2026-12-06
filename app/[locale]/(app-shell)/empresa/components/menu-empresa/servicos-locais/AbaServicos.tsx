@@ -180,12 +180,18 @@ export default function AbaServicos({ empresaId }: Props) {
 
     try {
       const cat = await resolverOuCriarCategoriaServicoLocal(supabase, empresaId, form.categoria)
-      const valorDigitado = Number(form.preco_usd.replace(',', '.'))
-      const precoUsd = moedaPadraoParaUsd(valorDigitado, moedaPadrao, cotacoes)
-      if (!Number.isFinite(precoUsd) || precoUsd <= 0) {
-        throw new Error('Não foi possível converter o valor para dólar. Verifique as cotações.')
+      let precoUsd = 0
+      if (form.informarValor) {
+        const valorDigitado = Number(form.preco_usd.replace(',', '.'))
+        precoUsd = moedaPadraoParaUsd(valorDigitado, moedaPadrao, cotacoes)
+        if (!Number.isFinite(precoUsd) || precoUsd <= 0) {
+          throw new Error('Não foi possível converter o valor para dólar. Verifique as cotações.')
+        }
       }
-      const pct = form.lancarOferta ? Number(form.percentual_desconto.replace(',', '.')) : 0
+      const pct =
+        form.informarValor && form.lancarOferta
+          ? Number(form.percentual_desconto.replace(',', '.'))
+          : 0
       let site = form.site_url.trim()
       if (site && !/^https?:\/\//i.test(site)) site = `https://${site}`
 

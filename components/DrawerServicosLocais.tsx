@@ -405,13 +405,15 @@ export default function DrawerServicosLocais({
                             ) : null}
                           </div>
                           <div className="flex flex-col gap-1 p-3">
-                            <PrecoProdutoCde
-                              precoUsd={finalUsd}
-                              precoUsdCheio={pctP > 0 ? p.preco_usd : null}
-                              cotacoes={cotacoes}
-                              moedaPadrao={moedaPadrao}
-                              destacarUsd
-                            />
+                            {finalUsd > 0 ? (
+                              <PrecoProdutoCde
+                                precoUsd={finalUsd}
+                                precoUsdCheio={pctP > 0 ? p.preco_usd : null}
+                                cotacoes={cotacoes}
+                                moedaPadrao={moedaPadrao}
+                                destacarUsd
+                              />
+                            ) : null}
                             <button
                               type="button"
                               onClick={() => {
@@ -495,18 +497,20 @@ export default function DrawerServicosLocais({
             </div>
 
             <div className="space-y-4 px-4">
-            <div>
-              <PrecoProdutoCde
-                precoUsd={precoFinal}
-                precoUsdCheio={pct > 0 ? selecionado.preco_usd : null}
-                cotacoes={cotacoes}
-                moedaPadrao={moedaPadrao}
-                variante="detalhe"
-              />
-              {pct > 0 ? (
-                <p className="mt-1 text-xs font-bold uppercase text-[#00D443]">Em oferta −{pct}%</p>
-              ) : null}
-            </div>
+            {precoFinal > 0 ? (
+              <div>
+                <PrecoProdutoCde
+                  precoUsd={precoFinal}
+                  precoUsdCheio={pct > 0 ? selecionado.preco_usd : null}
+                  cotacoes={cotacoes}
+                  moedaPadrao={moedaPadrao}
+                  variante="detalhe"
+                />
+                {pct > 0 ? (
+                  <p className="mt-1 text-xs font-bold uppercase text-[#00D443]">Em oferta −{pct}%</p>
+                ) : null}
+              </div>
+            ) : null}
 
             {selecionado.descricao ? (
               <div>
@@ -634,7 +638,7 @@ export default function DrawerServicosLocais({
           servico={{
             id: selecionado.id,
             nome: selecionado.nome,
-            precoUsd: precoFinal,
+            precoUsd: precoFinal > 0 ? precoFinal : null,
             precoBrl: precoBrl > 0 ? precoBrl : null,
             empresaId,
             empresaNome,
