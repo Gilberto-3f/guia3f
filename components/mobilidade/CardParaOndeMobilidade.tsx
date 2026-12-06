@@ -783,14 +783,14 @@ export default function CardParaOndeMobilidade({
                           </span>
                         )}
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-gray-900">{s.label}</span>
+                          <span className="block text-sm font-semibold text-white">{s.label}</span>
                           {s.tipo === 'empresa' ? (
-                            <span className="mt-0.5 block text-[11px] leading-snug text-gray-500">
+                            <span className="mt-0.5 block text-[11px] leading-snug text-white/80">
                               {[s.endereco, s.detalhe].filter(Boolean).join(' · ') ||
                                 t('sugestaoEmpresa')}
                             </span>
                           ) : (
-                            <span className="mt-0.5 block text-[11px] text-gray-500">
+                            <span className="mt-0.5 block text-[11px] text-white/80">
                               {t('sugestaoRota')}
                             </span>
                           )}
