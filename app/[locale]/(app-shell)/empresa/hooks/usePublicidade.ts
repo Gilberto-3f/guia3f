@@ -44,9 +44,9 @@ export function anuncioHomeEmVeiculacao(a: Anuncio, hojeIso: string): boolean {
   )
 }
 
-/** Campanhas home encerradas ou desativadas (aba Histórico). */
+/** Campanhas home que não estão no ar (aba Histórico). */
 export function anuncioHomeNoHistorico(a: Anuncio, hojeIso: string): boolean {
-  return a.tipo === 'home' && (a.status === 'inativo' || a.periodo_fim < hojeIso)
+  return a.tipo === 'home' && !anuncioHomeEmVeiculacao(a, hojeIso)
 }
 
 export function usePublicidade(empresaId: string | null) {
@@ -66,15 +66,17 @@ export function usePublicidade(empresaId: string | null) {
     setLoading(true)
     setError(null)
     try {
-      const { data, error: anErr } = await supabase
-        .from('anuncios')
-        .select('*')
-        .eq('empresa_id', empresaId)
-        .order('created_at', { ascending: false })
+      const res = await fetch(
+        `/api/empresa/anuncios?empresa_id=${encodeURIComponent(empresaId)}`,
+        { credentials: 'include' },
+      )
+      const json = (await res.json().catch(() => ({}))) as {
+        anuncios?: Record<string, unknown>[]
+        error?: string
+      }
+      if (!res.ok) throw new Error(json.error || 'Erro ao carregar publicidade')
 
-      if (anErr) throw anErr
-
-      const anunciosFmt: Anuncio[] = (data ?? []).map((row) => {
+      const anunciosFmt: Anuncio[] = (json.anuncios ?? []).map((row) => {
         const r = asRecord(row) ?? {}
         return {
           id: String(r.id ?? ''),
