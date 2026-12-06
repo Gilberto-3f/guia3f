@@ -25,6 +25,8 @@ type AnuncioSlide = {
 const SWIPE_MIN_PX = 48
 /** Intervalo de revezamento automático entre criativos ativos. */
 const AUTO_ROTACAO_MS = 5000
+/** Depois de um toque ou arraste, o banner escolhido fica mais tempo antes de voltar ao ritmo automático. */
+const MANUAL_ROTACAO_MS = 8000
 
 function chaveLastHome(ecoId: string) {
   return `guia_home_ultimo_anuncio_id_v2_${ecoId}`
@@ -226,6 +228,9 @@ export default function PublicidadeHome() {
   const rotacaoAplicadaRef = useRef(false)
   const indiceRef = useRef(0)
   const anunciosRef = useRef<AnuncioSlide[]>([])
+  /** Próxima espera do carrossel. Troca manual grava 8s; o avanço automático volta para 5s. */
+  const esperaRotacaoRef = useRef(AUTO_ROTACAO_MS)
+  const [cicloRotacao, setCicloRotacao] = useState(0)
 
   indiceRef.current = indice
   anunciosRef.current = anuncios
@@ -391,13 +396,25 @@ export default function PublicidadeHome() {
     setIndice((prev) => (prev >= n ? n - 1 : prev))
   }, [n])
 
-  /** Revezamento automático entre criativos ativos. */
+  /** Revezamento automático. Uma troca manual reinicia a espera em 8s; as seguintes voltam a 5s. */
   useEffect(() => {
     if (n <= 1) return
-    const id = window.setInterval(() => {
+    const ms = esperaRotacaoRef.current
+    const id = window.setTimeout(() => {
+      esperaRotacaoRef.current = AUTO_ROTACAO_MS
       setIndice((i) => (i + 1) % n)
-    }, AUTO_ROTACAO_MS)
-    return () => window.clearInterval(id)
+      setCicloRotacao((c) => c + 1)
+    }, ms)
+    return () => window.clearTimeout(id)
+  }, [n, cicloRotacao])
+
+  const irParaBanner = useCallback((proximo: number) => {
+    if (n <= 1) return
+    const idx = ((proximo % n) + n) % n
+    if (idx === indiceRef.current) return
+    esperaRotacaoRef.current = MANUAL_ROTACAO_MS
+    setIndice(idx)
+    setCicloRotacao((c) => c + 1)
   }, [n])
 
   useEffect(() => {
@@ -436,10 +453,10 @@ export default function PublicidadeHome() {
       const end = e.changedTouches[0]?.clientX
       if (end == null) return
       const dx = end - start
-      if (dx < -SWIPE_MIN_PX) setIndice((i) => (i + 1) % n)
-      else if (dx > SWIPE_MIN_PX) setIndice((i) => (i - 1 + n) % n)
+      if (dx < -SWIPE_MIN_PX) irParaBanner(indiceRef.current + 1)
+      else if (dx > SWIPE_MIN_PX) irParaBanner(indiceRef.current - 1)
     },
-    [n],
+    [n, irParaBanner],
   )
 
   if (carregando) {
@@ -512,7 +529,7 @@ export default function PublicidadeHome() {
                     role="tab"
                     aria-selected={idx === indice}
                     aria-label={t('carouselDot', { n: idx + 1 })}
-                    onClick={() => setIndice(idx)}
+                    onClick={() => irParaBanner(idx)}
                     className={`h-1.5 rounded-full transition-all ${
                       idx === indice ? 'w-3 bg-[#0097b2]' : 'w-1.5 bg-gray-300'
                     }`}
