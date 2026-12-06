@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
-import { AlertTriangle, ChevronUp, MapPin, Send, UserRound } from 'lucide-react'
+import { AlertTriangle, ChevronUp, ExternalLink, MapPin, Send, UserRound } from 'lucide-react'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { ativarRealtime } from '@/lib/realtimeOptIn'
 import AvatarImage from '@/components/AvatarImage'
@@ -31,6 +32,12 @@ type NaoLidasPorAba = Record<'turista' | 'profissional' | 'empresa', number>
 const naoLidasPorAbaVazio = (): NaoLidasPorAba => ({ turista: 0, profissional: 0, empresa: 0 })
 
 const COR_LOGO = '#0097b2'
+/** Mesmo padrão do atalho de agendamento no Canal Financeiro: abre a dashboard já na sessão certa. */
+const HREF_VERIFICACAO_EMPRESAS = '/dashboard/admin?tab=cadastros&sub=empresas'
+
+function mensagemEhVerificacaoEmpresa(texto: string | null | undefined): boolean {
+  return String(texto ?? '').includes('solicitou verificação de cadastro')
+}
 
 function formatarDataHora(iso: string): string {
   if (!iso) return '—'
@@ -523,7 +530,16 @@ export default function CanalEcossistemaAdm({
                       adm ? 'bg-[#dcf8c6]' : 'bg-white'
                     }`}
                   >
-                    {m.texto}
+                    <p className="whitespace-pre-wrap">{m.texto}</p>
+                    {!adm && mensagemEhVerificacaoEmpresa(m.texto) ? (
+                      <Link
+                        href={HREF_VERIFICACAO_EMPRESAS}
+                        className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#0097b2] hover:underline"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                        CADASTROS · Verificação de empresas
+                      </Link>
+                    ) : null}
                     {adm ? <ChatReciboVisto visivel={m.id === mensagemVistoId} /> : null}
                   </div>
                 </div>
