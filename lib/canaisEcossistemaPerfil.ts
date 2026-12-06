@@ -5,7 +5,8 @@ import {
   resolverEcoCanaisDoProfissional,
   resolverEcoCanaisPorCidade,
 } from '@/lib/ecoCanaisPorCidade'
-import { listarEcossistemasDb } from '@/lib/ecossistemas'
+import { cidadePertenceAoBloco } from '@/lib/ecossistemaFiltro'
+import { listarEcossistemasDb, vinculoEcossistemaIgnoravel } from '@/lib/ecossistemas'
 import { buscarIdsEmpresasDosEcossistemas } from '@/lib/ecossistemaFiltro'
 
 export async function resolverIdsBlocosCanaisProfissional(
@@ -13,6 +14,26 @@ export async function resolverIdsBlocosCanaisProfissional(
   usuarioId: string,
 ): Promise<string[]> {
   if (!usuarioId) return []
+  const { data: prof } = await db
+    .from('profissionais')
+    .select('id')
+    .eq('usuario_id', usuarioId)
+    .maybeSingle()
+  const profissionalId = prof?.id != null ? String(prof.id) : ''
+  if (profissionalId) {
+    const vinculo = await db
+      .from('profissional_ecossistemas')
+      .select('ecossistema_id')
+      .eq('profissional_id', profissionalId)
+    if (!vinculo.error) {
+      const ids = (vinculo.data ?? [])
+        .map((row) => (row.ecossistema_id != null ? String(row.ecossistema_id) : ''))
+        .filter(Boolean)
+      if (ids.length > 0) return ids
+    } else if (!vinculoEcossistemaIgnoravel(vinculo.error)) {
+      console.error('resolverIdsBlocosCanaisProfissional:', vinculo.error.message)
+    }
+  }
   const bloco = await resolverEcoCanaisDoProfissional(db, { usuarioId })
   return bloco?.id ? [bloco.id] : []
 }
@@ -63,12 +84,25 @@ export async function buscarEmpresasDosBlocosCanais(
   if (set.size === 0) return new Set()
   try {
     const blocos = await listarEcossistemasDb(db)
+    const escolhidos = blocos.filter((b) => set.has(b.id))
+    const idsAlcance = new Set(set)
+    for (const regiao of blocos) {
+      if (regiao.tipo !== 'regiao') continue
+      const alcançaCidadeEscolhida = escolhidos.some(
+        (eco) =>
+          eco.tipo === 'cidade' &&
+          (eco.cidades ?? []).some(
+            (c) => cidadePertenceAoBloco(c.chave, regiao) || cidadePertenceAoBloco(c.label, regiao),
+          ),
+      )
+      if (alcançaCidadeEscolhida) idsAlcance.add(regiao.id)
+    }
     const { data: emps, error } = await db.from('empresas').select('id, cidade').eq('status', 'aprovado')
-    if (error) return buscarIdsEmpresasDosEcossistemas(db, [...set])
+    if (error) return buscarIdsEmpresasDosEcossistemas(db, [...idsAlcance])
     const out = new Set<string>()
     for (const e of emps ?? []) {
       const bloco = resolverEcoCanaisPorCidade(e.cidade != null ? String(e.cidade) : '', blocos)
-      if (bloco?.id && set.has(bloco.id)) out.add(String(e.id))
+      if (bloco?.id && idsAlcance.has(bloco.id)) out.add(String(e.id))
     }
     return out
   } catch {

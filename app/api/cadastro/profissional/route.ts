@@ -5,8 +5,15 @@ import {
 } from '@/lib/cadastroCreateAuthUser'
 import { normalizarIdiomasGuia } from '@/lib/idiomasGuia'
 import { createSupabaseAdmin } from '@/lib/supabaseAdmin'
-import { categoriaEhMobilidade, gravarVinculoEcoPorCidade, resolverEcoCanaisPorCidade } from '@/lib/ecoCanaisPorCidade'
-import { categoriaGanhaPlacaVermelha, categoriasCadastroDoBloco, listarEcossistemasDb } from '@/lib/ecossistemas'
+import { cidadePertenceAoBloco } from '@/lib/ecossistemaFiltro'
+import {
+  blocosDisponiveisHome,
+  categoriaGanhaPlacaVermelha,
+  categoriasCadastroDoBloco,
+  gravarVinculosEcossistema,
+  listarEcossistemasDb,
+  type EcossistemaBloco,
+} from '@/lib/ecossistemas'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const senhaRegex = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/
@@ -20,7 +27,7 @@ type CadastroProfissionalBody = {
   whatsapp?: unknown
   categoria?: unknown
   cidadeAtuacao?: unknown
-  atuacaoEscopo?: unknown
+  ecossistemaId?: unknown
   aceitePoliticas?: unknown
   idiomas?: unknown
 }
@@ -36,9 +43,8 @@ export async function POST(req: NextRequest) {
     const nomeUsuario = String(body.nomeUsuario ?? '').trim().toLowerCase().replace(/^@+/, '')
     const whatsapp = String(body.whatsapp ?? '').trim()
     const categoria = String(body.categoria ?? '').trim()
-    const cidadeRaw = String(body.cidadeAtuacao ?? '').trim()
-    const escopoRaw = String(body.atuacaoEscopo ?? '').trim().toLowerCase()
-    const atuacaoEscopo = escopoRaw === 'regiao' ? 'regiao' : escopoRaw === 'cidade' ? 'cidade' : null
+    const cidadeInformada = String(body.cidadeAtuacao ?? '').trim()
+    const ecossistemaId = String(body.ecossistemaId ?? '').trim()
 
     if (!emailRegex.test(email)) {
       return NextResponse.json({ error: 'invalid_email' }, { status: 400 })
@@ -58,20 +64,35 @@ export async function POST(req: NextRequest) {
     if (!categoria) {
       return NextResponse.json({ error: 'invalid_category' }, { status: 400 })
     }
-    if (!cidadeRaw) {
-      return NextResponse.json({ error: 'invalid_city' }, { status: 400 })
+    if (!ecossistemaId) {
+      return NextResponse.json({ error: 'invalid_ecosystem' }, { status: 400 })
     }
     if (body.aceitePoliticas !== true) {
       return NextResponse.json({ error: 'policies' }, { status: 400 })
     }
 
-    let blocoCadastro = null
+    let blocoCadastro: EcossistemaBloco | null = null
     try {
       const blocos = await listarEcossistemasDb(admin)
-      blocoCadastro = resolverEcoCanaisPorCidade(cidadeRaw, blocos)
+      const visiveis = blocosDisponiveisHome(blocos)
+      const pool = visiveis.length > 0 ? visiveis : blocos
+      blocoCadastro = pool.find((b) => b.id === ecossistemaId) ?? null
     } catch {
       blocoCadastro = null
     }
+    if (!blocoCadastro) {
+      return NextResponse.json({ error: 'invalid_ecosystem' }, { status: 400 })
+    }
+
+    const cidadeDoEco =
+      blocoCadastro.tipo === 'cidade'
+        ? String(blocoCadastro.cidades[0]?.chave || blocoCadastro.cidades[0]?.label || '').trim()
+        : ''
+    const cidadeRaw = blocoCadastro.tipo === 'regiao' ? cidadeInformada : cidadeDoEco
+    if (!cidadeRaw || (blocoCadastro.tipo === 'regiao' && !cidadePertenceAoBloco(cidadeRaw, blocoCadastro))) {
+      return NextResponse.json({ error: 'invalid_city' }, { status: 400 })
+    }
+    const atuacaoEscopo = blocoCadastro.tipo === 'regiao' ? 'regiao' : 'cidade'
     const categoriasOk = categoriasCadastroDoBloco(blocoCadastro) as string[]
     if (!categoriasOk.includes(categoria)) {
       return NextResponse.json({ error: 'invalid_category' }, { status: 400 })
@@ -142,9 +163,7 @@ export async function POST(req: NextRequest) {
     if (idiomas.length > 0) {
       payload.idiomas = idiomas
     }
-    if (categoriaEhMobilidade(categoria) && atuacaoEscopo) {
-      payload.atuacao_escopo = atuacaoEscopo
-    }
+    payload.atuacao_escopo = atuacaoEscopo
 
     let ins = await admin.from('profissionais').insert(payload)
     if (ins.error && ins.error.message.toLowerCase().includes('telefone')) {
@@ -183,7 +202,9 @@ export async function POST(req: NextRequest) {
       .eq('usuario_id', userId)
       .maybeSingle()
     if (prof?.id) {
-      const vinculo = await gravarVinculoEcoPorCidade(admin, 'profissional', String(prof.id), cidadeRaw)
+      const vinculo = await gravarVinculosEcossistema(admin, 'profissional', String(prof.id), [
+        blocoCadastro.id,
+      ])
       if (!vinculo.ok) {
         console.error('[cadastro/profissional] vinculos', vinculo.error)
       }

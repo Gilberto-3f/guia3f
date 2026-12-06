@@ -13,17 +13,13 @@ import CampoIdiomasGuia from '@/components/perfil/CampoIdiomasGuia'
 import { normalizarIdiomasGuia } from '@/lib/idiomasGuia'
 import { digitsWhatsapp } from '@/lib/whatsapp-empresa'
 import {
-  CIDADES_CATALOGO,
+  blocosDisponiveisHome,
   categoriaGanhaPlacaVermelha,
+  categoriasCadastroDoBloco,
   cidadeDoCatalogo,
+  gravarVinculosEcossistema,
   type EcossistemaBloco,
 } from '@/lib/ecossistemas'
-import {
-  categoriaEhMobilidade,
-  categoriasCadastroPorCidade,
-  gravarVinculoEcoPorCidade,
-  resolverEcoCanaisPorCidade,
-} from '@/lib/ecoCanaisPorCidade'
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -35,8 +31,6 @@ type CategoriaProfissional =
   | 'Anfitriao'
 
 const senhaRegex = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/
-
-const cidadesProfissional = CIDADES_CATALOGO.map((c) => c.chave)
 
 function mapApiProfissionalError(code: string | undefined, t: (key: string) => string): string {
   switch (code) {
@@ -58,6 +52,10 @@ function mapApiProfissionalError(code: string | undefined, t: (key: string) => s
       return t('profissional.valWhatsapp')
     case 'invalid_category':
       return t('profissional.valCategory')
+    case 'invalid_ecosystem':
+      return t('profissional.valEcossistema')
+    case 'invalid_city':
+      return t('profissional.valCidadeResidencia')
     default:
       return t('apiErrorDefault')
   }
@@ -86,6 +84,7 @@ type CadastroProfissionalPayload = {
   whatsapp: string
   categoria: string
   cidadeAtuacao: string
+  ecossistemaId: string
   atuacaoEscopo?: 'cidade' | 'regiao' | null
   aceitePoliticas: boolean
   idiomas?: string[]
@@ -103,11 +102,8 @@ export default function CadastroProfissionalPage() {
   const [senhaConfirma, setSenhaConfirma] = useState('')
   const [modoLogado, setModoLogado] = useState(false)
   const [whatsApp, setWhatsApp] = useState('')
+  const [ecoId, setEcoId] = useState('')
   const [cidadeAtuacao, setCidadeAtuacao] = useState('')
-  const [atuacaoEscopo, setAtuacaoEscopo] = useState<'cidade' | 'regiao'>('cidade')
-  const [escopoConfirmado, setEscopoConfirmado] = useState(false)
-  const [popupAtuacao, setPopupAtuacao] = useState(false)
-  const [popupEscopo, setPopupEscopo] = useState<'cidade' | 'regiao'>('cidade')
   const [categoria, setCategoria] = useState<CategoriaProfissional | ''>('')
   const [idiomas, setIdiomas] = useState<string[]>(['pt'])
   const [aceitePoliticas, setAceitePoliticas] = useState(false)
@@ -120,14 +116,22 @@ export default function CadastroProfissionalPage() {
 
   const emailValido = useMemo(() => emailRegex.test(emailSessao), [emailSessao])
   const { usernameLimpo, usernameStatus, usernameFeedback } = useUsernameDisponivel(nomeUsuario, t)
-  const blocoCidade = useMemo(
-    () => resolverEcoCanaisPorCidade(cidadeAtuacao, ecos),
-    [cidadeAtuacao, ecos],
+  const ecosVisiveis = useMemo(() => {
+    const home = blocosDisponiveisHome(ecos)
+    const pool = home.length > 0 ? home : ecos
+    return [...pool].sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt'))
+  }, [ecos])
+  const blocoEscolhido = useMemo(
+    () => ecosVisiveis.find((b) => b.id === ecoId) ?? null,
+    [ecosVisiveis, ecoId],
   )
+  const blocoCidade = blocoEscolhido
+  const ehRegiao = blocoEscolhido?.tipo === 'regiao'
+  const cidadesDaRegiao = blocoEscolhido?.cidades ?? []
   const categoriasDoEco = useMemo(() => {
-    if (!cidadeAtuacao || !ecosCarregou) return []
-    return categoriasCadastroPorCidade(cidadeAtuacao, ecos) as CategoriaProfissional[]
-  }, [cidadeAtuacao, ecos, ecosCarregou])
+    if (!blocoEscolhido || !ecosCarregou) return []
+    return categoriasCadastroDoBloco(blocoEscolhido) as CategoriaProfissional[]
+  }, [blocoEscolhido, ecosCarregou])
   const placaVermelha = useMemo(
     () => categoriaGanhaPlacaVermelha(categoria, blocoCidade),
     [categoria, blocoCidade],
@@ -192,14 +196,9 @@ export default function CadastroProfissionalPage() {
       return 'Selecione ao menos um idioma que você atende.'
     }
     if (!aceitePoliticas) return t('profissional.valPolicies')
-    if (!cidadeAtuacao.trim()) return t('profissional.valCidadeResidencia')
-    if (!escopoConfirmado) {
-      setPopupAtuacao(true)
-      return t('profissional.valAtuacaoEscopo')
-    }
-    if (categoriaEhMobilidade(categoria) && atuacaoEscopo !== 'cidade' && atuacaoEscopo !== 'regiao') {
-      return t('profissional.valAtuacaoEscopo')
-    }
+    if (!blocoEscolhido) return t('profissional.valEcossistema')
+    if (ehRegiao && !cidadeAtuacao.trim()) return t('profissional.valCidadeResidencia')
+    if (!ehRegiao && !cidadeAtuacao.trim()) return t('profissional.valEcossistema')
     if (categoria && !categoriasDoEco.includes(categoria)) return t('profissional.valCategory')
     if (!modoLogado) {
       if (!senhaRegex.test(senha)) return t('apiErrorInvalidPassword')
@@ -213,10 +212,12 @@ export default function CadastroProfissionalPage() {
     setErroEnvio('')
 
     const erroValidacao = validarFormulario()
-    if (erroValidacao) {
-      setErroEnvio(erroValidacao)
+    if (erroValidacao || !blocoEscolhido) {
+      setErroEnvio(erroValidacao || t('profissional.valEcossistema'))
       return
     }
+
+    const escopoEscolhido = blocoEscolhido.tipo === 'regiao' ? 'regiao' : 'cidade'
 
     if (!modoLogado) {
       try {
@@ -229,7 +230,8 @@ export default function CadastroProfissionalPage() {
           whatsapp: whatsApp.trim(),
           categoria,
           cidadeAtuacao,
-          atuacaoEscopo: categoriaEhMobilidade(categoria) ? atuacaoEscopo : null,
+          ecossistemaId: blocoEscolhido.id,
+          atuacaoEscopo: escopoEscolhido,
           aceitePoliticas,
           ...(categoria === 'Guia' ? { idiomas: normalizarIdiomasGuia(idiomas) } : {}),
         }
@@ -298,9 +300,7 @@ export default function CadastroProfissionalPage() {
         cidade_atuacao: [cidadeAtuacao],
         status: 'pendente',
       }
-      if (categoriaEhMobilidade(categoria)) {
-        payloadProfissional.atuacao_escopo = atuacaoEscopo
-      }
+      payloadProfissional.atuacao_escopo = escopoEscolhido
       if (categoria === 'Guia') {
         payloadProfissional.idiomas = normalizarIdiomasGuia(idiomas)
       }
@@ -340,7 +340,9 @@ export default function CadastroProfissionalPage() {
         .eq('usuario_id', userId)
         .maybeSingle()
       if (prof?.id) {
-        const vinculo = await gravarVinculoEcoPorCidade(supabase, 'profissional', String(prof.id), cidadeAtuacao)
+        const vinculo = await gravarVinculosEcossistema(supabase, 'profissional', String(prof.id), [
+          blocoEscolhido.id,
+        ])
         if (!vinculo.ok) throw new Error(vinculo.error)
       }
 
@@ -468,49 +470,62 @@ export default function CadastroProfissionalPage() {
           ) : null}
 
           <div>
-            <label htmlFor="cidadeProf" className="mb-1 block text-sm font-medium text-[#001f3f]">
-              {t('profissional.cidadeResidencia')} {t('common.required')}
+            <label htmlFor="ecoProf" className="mb-1 block text-sm font-medium text-[#001f3f]">
+              {t('profissional.ecossistema')} {t('common.required')}
             </label>
             <select
-              id="cidadeProf"
+              id="ecoProf"
               required
-              value={cidadeAtuacao}
+              disabled={!ecosCarregou}
+              value={ecoId}
               onChange={(e) => {
-                const v = e.target.value
-                setCidadeAtuacao(v)
-                setEscopoConfirmado(false)
-                setPopupEscopo(atuacaoEscopo)
-                if (v) setPopupAtuacao(true)
+                const id = e.target.value
+                setEcoId(id)
+                setCategoria('')
+                const bloco = ecosVisiveis.find((b) => b.id === id)
+                if (!bloco || bloco.tipo === 'regiao') {
+                  setCidadeAtuacao('')
+                  return
+                }
+                const cidade = bloco.cidades[0]
+                setCidadeAtuacao(String(cidade?.chave || cidade?.label || '').trim())
               }}
-              className="w-full rounded-lg bg-[#0097b2] text-white px-4 py-3 text-sm outline-none"
+              className="w-full rounded-lg bg-[#0097b2] px-4 py-3 text-sm text-white outline-none disabled:opacity-60"
             >
               <option value="" disabled>
-                {t('profissional.cidadeResidencia')}
+                {t('profissional.ecossistemaPlaceholder')}
               </option>
-              {cidadesProfissional.map((c) => (
-                <option key={c} value={c}>
-                  {cidadeDoCatalogo(c)?.label ?? c}
+              {ecosVisiveis.map((eco) => (
+                <option key={eco.id} value={eco.id}>
+                  {eco.nome}
                 </option>
               ))}
             </select>
-            {escopoConfirmado ? (
-              <p className="mt-1 text-xs text-[#001f3f]">
-                {atuacaoEscopo === 'regiao'
-                  ? t('profissional.atuacaoEscopoRegiao')
-                  : t('profissional.atuacaoEscopoCidade')}{' '}
-                <button
-                  type="button"
-                  className="font-semibold text-[#0097b2] underline"
-                  onClick={() => {
-                    setPopupEscopo(atuacaoEscopo)
-                    setPopupAtuacao(true)
-                  }}
-                >
-                  Alterar
-                </button>
-              </p>
-            ) : null}
           </div>
+
+          {ehRegiao ? (
+            <div>
+              <label htmlFor="cidadeProf" className="mb-1 block text-sm font-medium text-[#001f3f]">
+                {t('profissional.cidadeResidencia')} {t('common.required')}
+              </label>
+              <select
+                id="cidadeProf"
+                required
+                value={cidadeAtuacao}
+                onChange={(e) => setCidadeAtuacao(e.target.value)}
+                className="w-full rounded-lg bg-[#0097b2] px-4 py-3 text-sm text-white outline-none"
+              >
+                <option value="" disabled>
+                  {t('profissional.cidadeResidencia')}
+                </option>
+                {cidadesDaRegiao.map((c) => (
+                  <option key={c.chave || c.label} value={c.chave || c.label}>
+                    {cidadeDoCatalogo(c.chave)?.label ?? c.label ?? c.chave}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
 
           <div>
             <label htmlFor="categoria" className="mb-1 block text-sm font-medium text-[#001f3f]">
@@ -519,7 +534,7 @@ export default function CadastroProfissionalPage() {
             <select
               id="categoria"
               required
-              disabled={!escopoConfirmado || !ecosCarregou}
+              disabled={!ecosCarregou || !blocoEscolhido || (ehRegiao && !cidadeAtuacao)}
               value={categoria}
               onChange={(e) => setCategoria(e.target.value as CategoriaProfissional)}
               className="w-full rounded-lg bg-[#0097b2] text-white px-4 py-3 text-sm outline-none disabled:opacity-60"
@@ -583,55 +598,6 @@ export default function CadastroProfissionalPage() {
             {enviando ? t('sending') : t('submitRegister')}
           </button>
         </form>
-
-        {popupAtuacao ? (
-          <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="popup-atuacao-titulo"
-              className="w-full max-w-sm rounded-2xl bg-[#f5f5f5] p-4 shadow-xl"
-            >
-              <h2 id="popup-atuacao-titulo" className="text-lg font-bold text-[#0097b2]">
-                {t('profissional.atuacaoEscopo')}
-              </h2>
-              <p className="mt-2 text-sm text-[#001f3f]/80">{t('profissional.atuacaoEscopoHint')}</p>
-              <div className="mt-3 flex flex-col gap-2">
-                <label className="flex items-start gap-2 text-sm text-[#001f3f]">
-                  <input
-                    type="radio"
-                    name="popupAtuacaoEscopo"
-                    checked={popupEscopo === 'cidade'}
-                    onChange={() => setPopupEscopo('cidade')}
-                    className="mt-0.5 h-4 w-4 shrink-0"
-                  />
-                  <span>{t('profissional.atuacaoEscopoCidade')}</span>
-                </label>
-                <label className="flex items-start gap-2 text-sm text-[#001f3f]">
-                  <input
-                    type="radio"
-                    name="popupAtuacaoEscopo"
-                    checked={popupEscopo === 'regiao'}
-                    onChange={() => setPopupEscopo('regiao')}
-                    className="mt-0.5 h-4 w-4 shrink-0"
-                  />
-                  <span>{t('profissional.atuacaoEscopoRegiao')}</span>
-                </label>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setAtuacaoEscopo(popupEscopo)
-                  setEscopoConfirmado(true)
-                  setPopupAtuacao(false)
-                }}
-                className="mt-4 w-full rounded-full bg-[#00D443] py-3 text-sm font-bold text-white"
-              >
-                Confirmar
-              </button>
-            </div>
-          </div>
-        ) : null}
     </GuiaAuthShell>
   )
 }
