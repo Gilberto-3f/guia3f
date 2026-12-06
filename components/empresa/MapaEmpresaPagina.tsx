@@ -49,7 +49,24 @@ function criarPinFoto(opts: { nome: string; fotoUrl: string | null }): HTMLDivEl
   return wrap
 }
 
-/** Mapa Mapbox da página da empresa: só o pin desta empresa, sem card ao clicar. */
+/** Ponto azul de quem está lendo o mapa (distinto do pin da empresa). */
+function criarMarcadorUsuario(): HTMLDivElement {
+  const wrap = document.createElement('div')
+  wrap.title = 'Sua localização'
+  wrap.setAttribute('aria-label', 'Sua localização')
+  wrap.style.cssText = [
+    'width:16px',
+    'height:16px',
+    'border-radius:9999px',
+    'background:#1a73e8',
+    'border:3px solid #ffffff',
+    'box-shadow:0 0 0 7px rgba(26,115,232,.28), 0 1px 4px rgba(0,0,0,.35)',
+    'pointer-events:none',
+  ].join(';')
+  return wrap
+}
+
+/** Mapa Mapbox da página da empresa: pin da empresa e a localização de quem está vendo. */
 export default function MapaEmpresaPagina({
   latitude,
   longitude,
@@ -60,7 +77,9 @@ export default function MapaEmpresaPagina({
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<mapboxgl.Map | null>(null)
   const markerRef = useRef<mapboxgl.Marker | null>(null)
+  const markerUsuarioRef = useRef<mapboxgl.Marker | null>(null)
   const [tokenMissing, setTokenMissing] = useState(false)
+  const [mapPronto, setMapPronto] = useState(false)
 
   const token = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_MAPBOX_TOKEN?.trim() : ''
 
@@ -98,17 +117,62 @@ export default function MapaEmpresaPagina({
       } catch {
         /* ignore */
       }
+      setMapPronto(true)
     }
     map.on('load', onLoad)
 
     return () => {
+      setMapPronto(false)
       map.off('load', onLoad)
+      markerUsuarioRef.current?.remove()
+      markerUsuarioRef.current = null
       markerRef.current?.remove()
       markerRef.current = null
       map.remove()
       mapRef.current = null
     }
   }, [token, latitude, longitude, nome, fotoUrl])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapPronto) return
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return
+
+    let cancelado = false
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (cancelado || mapRef.current !== map) return
+        const latUsuario = pos.coords.latitude
+        const lngUsuario = pos.coords.longitude
+        if (!Number.isFinite(latUsuario) || !Number.isFinite(lngUsuario)) return
+
+        markerUsuarioRef.current?.remove()
+        markerUsuarioRef.current = new mapboxgl.Marker({
+          element: criarMarcadorUsuario(),
+          anchor: 'center',
+        })
+          .setLngLat([lngUsuario, latUsuario])
+          .addTo(map)
+
+        try {
+          const bounds = new mapboxgl.LngLatBounds()
+          bounds.extend([longitude, latitude])
+          bounds.extend([lngUsuario, latUsuario])
+          map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 500 })
+        } catch {
+          /* ignore */
+        }
+      },
+      () => {
+        /* Sem permissão ou GPS: o mapa continua só com o pin da empresa. */
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 20000 },
+    )
+
+    return () => {
+      cancelado = true
+    }
+  }, [mapPronto, latitude, longitude])
 
   if (tokenMissing || !token) {
     return (
