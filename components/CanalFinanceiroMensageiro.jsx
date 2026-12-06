@@ -44,9 +44,14 @@ function rotuloDataConversa(c) {
 
 /**
  * Mensageiro ADM no canal financeiro (profissional/empresa).
- * @param {{ usuarioId: string, ecossistemaId?: string | null, bootKey?: number }} props
+ * @param {{ usuarioId: string, ecossistemaId?: string | null, bootKey?: number, onConversaVisualizada?: (conversaId: string) => void }} props
  */
-export default function CanalFinanceiroMensageiro({ usuarioId, ecossistemaId = null, bootKey = 0 }) {
+export default function CanalFinanceiroMensageiro({
+  usuarioId,
+  ecossistemaId = null,
+  bootKey = 0,
+  onConversaVisualizada,
+}) {
   const [loading, setLoading] = useState(true)
   const [conversaAberta, setConversaAberta] = useState(
     /** @type {import('@/lib/financeiroConversas').FinanceiroConversaRow | null} */ (null),
@@ -190,9 +195,13 @@ export default function CanalFinanceiroMensageiro({ usuarioId, ecossistemaId = n
   }, [carregarConversas])
 
   useEffect(() => {
-    if (idAtivo) void carregarMensagens(idAtivo)
-    else setMensagens([])
-  }, [idAtivo, carregarMensagens])
+    if (idAtivo) {
+      onConversaVisualizada?.(idAtivo)
+      void carregarMensagens(idAtivo)
+    } else {
+      setMensagens([])
+    }
+  }, [idAtivo, carregarMensagens, onConversaVisualizada])
 
   useEffect(() => {
     if (!idAtivo) return

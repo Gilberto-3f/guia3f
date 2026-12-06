@@ -25,7 +25,10 @@ import {
   listarPreLiberacoesHistoricoProfissional,
   listarPreLiberacoesPendentesProfissional,
 } from '@/lib/turistaPreLiberacao'
-import { contarMensageiroFinanceiroNaoLidas } from '@/lib/financeiroMensageiroLeitura'
+import {
+  contarMensageiroFinanceiroNaoLidas,
+  marcarMensageiroFinanceiroLido,
+} from '@/lib/financeiroMensageiroLeitura'
 import { notificarBadgeCanais, notificarBadgeCanaisAposLeitura } from '@/lib/canais-badge-events'
 import {
   categoriasIncluemAnfitriao,
@@ -122,6 +125,36 @@ export default function CanalFinanceiroUsuario({
   const abaRef = useRef(aba)
   const marcandoLeituraRef = useRef(false)
   const carregarSeqRef = useRef(0)
+  /** Conversas abertas nesta visita à aba Mensageiro — a leitura só zera o badge ao sair da aba. */
+  const conversasVistasMensageiroRef = useRef(/** @type {Set<string>} */ (new Set()))
+
+  const registrarConversaVistaMensageiro = useCallback((conversaId) => {
+    const id = conversaId != null ? String(conversaId).trim() : ''
+    if (id) conversasVistasMensageiroRef.current.add(id)
+  }, [])
+
+  const trocarAba = useCallback(
+    (proxima) => {
+      const atual = abaRef.current
+      if (atual === 'mensageiro' && proxima !== 'mensageiro') {
+        const vistas = [...conversasVistasMensageiroRef.current]
+        conversasVistasMensageiroRef.current = new Set()
+        if (vistas.length > 0) {
+          void (async () => {
+            for (const id of vistas) {
+              await marcarMensageiroFinanceiroLido(supabase, usuarioId, id)
+            }
+            const n = await contarMensageiroFinanceiroNaoLidas(supabase, usuarioId, ecossistemaId)
+            setNaoLidasMensageiro(n)
+            notificarBadgeCanaisAposLeitura()
+          })()
+        }
+      }
+      abaRef.current = proxima
+      setAba(proxima)
+    },
+    [usuarioId, ecossistemaId],
+  )
 
   useEffect(() => {
     abaRef.current = aba
@@ -648,7 +681,7 @@ export default function CanalFinanceiroUsuario({
             role="tab"
             aria-selected={aba === 'relatorios'}
             className={`${abaCls(aba === 'relatorios')} relative`}
-            onClick={() => setAba('relatorios')}
+            onClick={() => trocarAba('relatorios')}
           >
             Relatórios
             {naoLidas > 0 ? (
@@ -662,7 +695,7 @@ export default function CanalFinanceiroUsuario({
             role="tab"
             aria-selected={aba === 'mensageiro'}
             className={`${abaCls(aba === 'mensageiro')} relative`}
-            onClick={() => setAba('mensageiro')}
+            onClick={() => trocarAba('mensageiro')}
           >
             Mensageiro
             {naoLidasMensageiro > 0 ? (
@@ -677,7 +710,7 @@ export default function CanalFinanceiroUsuario({
               role="tab"
               aria-selected={aba === 'planos'}
               className={abaCls(aba === 'planos')}
-              onClick={() => setAba('planos')}
+              onClick={() => trocarAba('planos')}
             >
               Planos
             </button>
@@ -754,7 +787,12 @@ export default function CanalFinanceiroUsuario({
           }}
         />
       ) : (
-        <CanalFinanceiroMensageiro usuarioId={usuarioId} ecossistemaId={ecossistemaId} bootKey={bootKey} />
+        <CanalFinanceiroMensageiro
+          usuarioId={usuarioId}
+          ecossistemaId={ecossistemaId}
+          bootKey={bootKey}
+          onConversaVisualizada={registrarConversaVistaMensageiro}
+        />
       )}
     </div>
   )
