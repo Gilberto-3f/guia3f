@@ -1693,9 +1693,11 @@ export default function PostCard({
                       <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-gray-800">
                         {nome}
                       </p>
-                      <p className="mt-0.5 text-[11px] font-bold text-[#0097b2]">
-                        {formatarUsd(final)}
-                      </p>
+                      {final > 0 ? (
+                        <p className="mt-0.5 text-[11px] font-bold text-[#0097b2]">
+                          {formatarUsd(final)}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                 )

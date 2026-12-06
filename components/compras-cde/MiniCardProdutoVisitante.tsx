@@ -116,13 +116,15 @@ export default function MiniCardProdutoVisitante({
       </div>
 
       <div className={`flex flex-col gap-1 p-3 ${tamanhoUniforme ? 'flex-1' : ''}`}>
-        <PrecoProdutoCde
-          precoUsd={finalUsd}
-          precoUsdCheio={pct > 0 ? item.preco_usd : null}
-          cotacoes={mapCotacoes}
-          moedaPadrao={moedaPadrao}
-          destacarUsd
-        />
+        {finalUsd > 0 ? (
+          <PrecoProdutoCde
+            precoUsd={finalUsd}
+            precoUsdCheio={pct > 0 ? item.preco_usd : null}
+            cotacoes={mapCotacoes}
+            moedaPadrao={moedaPadrao}
+            destacarUsd
+          />
+        ) : null}
 
         <div className="leading-tight">
           {item.subcategoria_nome ? (

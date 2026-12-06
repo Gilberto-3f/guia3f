@@ -539,18 +539,20 @@ export default function DrawerProdutosCde({
             </div>
 
             <div className="space-y-4 px-4">
-            <div>
-              <PrecoProdutoCde
-                precoUsd={precoFinal}
-                precoUsdCheio={pct > 0 ? selecionado.preco_usd : null}
-                cotacoes={cotacoes}
-                moedaPadrao={moedaPadrao}
-                variante="detalhe"
-              />
-              {pct > 0 ? (
-                <p className="mt-1 text-xs font-bold uppercase text-[#00D443]">Em oferta −{pct}%</p>
-              ) : null}
-            </div>
+            {precoFinal > 0 ? (
+              <div>
+                <PrecoProdutoCde
+                  precoUsd={precoFinal}
+                  precoUsdCheio={pct > 0 ? selecionado.preco_usd : null}
+                  cotacoes={cotacoes}
+                  moedaPadrao={moedaPadrao}
+                  variante="detalhe"
+                />
+                {pct > 0 ? (
+                  <p className="mt-1 text-xs font-bold uppercase text-[#00D443]">Em oferta −{pct}%</p>
+                ) : null}
+              </div>
+            ) : null}
 
             <dl className="space-y-1.5 text-sm text-gray-700">
               {selecionado.marca_nome ? (
@@ -724,7 +726,7 @@ export default function DrawerProdutosCde({
           produto={{
             id: selecionado.id,
             nome: selecionado.nome,
-            precoUsd: precoFinal,
+            precoUsd: precoFinal > 0 ? precoFinal : null,
             precoBrl: precoBrl > 0 ? precoBrl : null,
             empresaId,
             empresaNome,
