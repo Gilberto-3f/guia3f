@@ -97,9 +97,16 @@ function labelStoryEmpresa(e) {
  *   userEmail: string | null
  *   onOpenStory: (id: string, meta?: { filaAutores: string[]; filaAutorIndex: number }) => void
  *   reloadSignal?: number
+ *   compensarStatusBar?: boolean
  * }} props
  */
-export default function StoriesBar({ hidden = false, userEmail, onOpenStory, reloadSignal = 0 }) {
+export default function StoriesBar({
+  hidden = false,
+  userEmail,
+  onOpenStory,
+  reloadSignal = 0,
+  compensarStatusBar = true,
+}) {
   const [barMounted, setBarMounted] = useState(false)
   const { podeInteragir, notificarSomenteLeitura, modoAtivo, perfilSimulado } = useModoApresentacao()
   const { ativo: ecoAtivo, carregou: ecoCarregou } = useEcossistemaAtivo()
@@ -477,7 +484,7 @@ export default function StoriesBar({ hidden = false, userEmail, onOpenStory, rel
   }
 
   return (
-    <div className="border-b border-gray-200 bg-gray-100 pt-safe py-1.5">
+    <div className={`border-b border-gray-200 bg-gray-100 py-1.5 ${compensarStatusBar ? 'pt-safe' : ''}`}>
       <div className="flex items-start gap-3 overflow-x-auto px-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {/* Slot fixo estilo Instagram: foto do utilizador + criar story */}
         <div className="flex w-[76px] shrink-0 flex-col items-center gap-1">

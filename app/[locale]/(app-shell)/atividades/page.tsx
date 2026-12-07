@@ -9,6 +9,7 @@ import { ativarRealtime } from '@/lib/realtimeOptIn'
 import { pickAutorDisplay, fetchFotoPerfilUsuario } from '@/lib/feed-autor'
 import { fetchVerificadoPorUsuarioIds, contaVerificadaDocumentacao } from '@/lib/contaVerificada'
 import AbasAtividades from '@/components/atividades/AbasAtividades'
+import { FeedSocialEmbedded } from '@/app/[locale]/(app-shell)/feed/page'
 import AtividadeCurtidas from '@/components/atividades/AtividadeCurtidas'
 import AtividadeCurtiuComentario from '@/components/atividades/AtividadeCurtiuComentario'
 import AtividadeCurtiuPost from '@/components/atividades/AtividadeCurtiuPost'
@@ -256,6 +257,8 @@ export default function AtividadesPage() {
   } = useVanModo()
   const recarregarSeqRef = useRef(0)
   const [aba, setAba] = useState<'amigos' | 'minha'>('amigos')
+  /** Só a conta com papel empresa (não o profissional em modo empresa). */
+  const [abaEmpresa, setAbaEmpresa] = useState<'atividades' | 'feed'>('atividades')
   const [termoBusca, setTermoBusca] = useState('')
   const [resultadosBusca, setResultadosBusca] = useState<
     Array<{
@@ -3310,9 +3313,57 @@ export default function AtividadesPage() {
     )
   }
 
+  const contaEmpresaPura = meuRole === 'empresa'
+  const tabEmpresaCls = (ativo: boolean) =>
+    `flex min-w-0 flex-1 items-center justify-center border-b-[3px] py-3 text-center text-sm font-semibold tracking-wide transition-colors sm:text-base ${
+      ativo ? 'border-[#0097b2] text-[#0097b2]' : 'border-transparent text-gray-500'
+    }`
+
   return (
     <div className="min-h-screen bg-gray-50 pb-24">
-      <header className="sticky top-0 z-30 overflow-visible border-b border-white/20 bg-[#0097b2] px-3 pb-2 pt-safe shadow-sm sm:px-4 sm:pb-3">
+      {contaEmpresaPura ? (
+        <div className="sticky top-0 z-40 border-b border-gray-200 bg-white pt-safe">
+          <div className="flex w-full">
+            <button
+              type="button"
+              className={tabEmpresaCls(abaEmpresa === 'atividades')}
+              onClick={() => {
+                setAbaEmpresa('atividades')
+                window.scrollTo(0, 0)
+              }}
+            >
+              ATIVIDADES
+            </button>
+            <button
+              type="button"
+              className={tabEmpresaCls(abaEmpresa === 'feed')}
+              onClick={() => {
+                setAbaEmpresa('feed')
+                window.scrollTo(0, 0)
+              }}
+            >
+              FEED
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {contaEmpresaPura && abaEmpresa === 'feed' ? (
+        <FeedSocialEmbedded />
+      ) : (
+      <>
+      <header
+        className={
+          contaEmpresaPura
+            ? 'sticky z-30 overflow-visible border-b border-white/20 bg-[#0097b2] px-3 pb-2 shadow-sm sm:px-4 sm:pb-3'
+            : 'sticky top-0 z-30 overflow-visible border-b border-white/20 bg-[#0097b2] px-3 pb-2 pt-safe shadow-sm sm:px-4 sm:pb-3'
+        }
+        style={
+          contaEmpresaPura
+            ? { top: 'calc(var(--app-sat, env(safe-area-inset-top, 0px)) + 3.25rem)' }
+            : undefined
+        }
+      >
         <div className="relative" ref={dropdownRef}>
           <div className="relative flex min-h-[3rem] w-full items-center sm:min-h-[3.35rem]">
             <div
@@ -3520,6 +3571,8 @@ export default function AtividadesPage() {
           onFechar={() => setStoryModal(null)}
         />
       ) : null}
+      </>
+      )}
     </div>
   )
 }

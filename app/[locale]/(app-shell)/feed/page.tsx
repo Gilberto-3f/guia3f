@@ -161,7 +161,7 @@ function mapStoryRowToViewerState(data: StoryRowSelect | null): StoryViewerState
   }
 }
 
-function FeedPageInner() {
+function FeedPageInner({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const postParam = searchParams.get('post')
@@ -343,6 +343,7 @@ function FeedPageInner() {
   }, [])
 
   useEffect(() => {
+    if (embedded) return
     let ativo = true
     const verificar = async () => {
       const {
@@ -360,7 +361,7 @@ function FeedPageInner() {
     return () => {
       ativo = false
     }
-  }, [router])
+  }, [router, embedded])
 
   const recarregarFeedRede = useCallback(async () => {
     if (!meuId) {
@@ -983,7 +984,7 @@ function FeedPageInner() {
     setPosts((prev) => filtrarPostsForaDaArvore(prev, postId))
   }
 
-  if (bloqueioEmpresaFeed) {
+  if (bloqueioEmpresaFeed && !embedded) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50">
         <p className="text-gray-400">Redirecionando…</p>
@@ -993,7 +994,7 @@ function FeedPageInner() {
 
   if (!mounted || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+      <div className={`flex items-center justify-center bg-gray-50 ${embedded ? 'min-h-[50vh]' : 'min-h-screen'}`}>
         <div className="animate-pulse text-gray-400">Carregando feed...</div>
       </div>
     )
@@ -1004,11 +1005,12 @@ function FeedPageInner() {
       onRefresh={atualizarFeedComVisualizacao}
       disabled={loading || bloqueioEmpresaFeed || !meuId}
     >
-      <div className="min-h-screen bg-gray-50 pb-24">
+      <div className={`bg-gray-50 pb-24 ${embedded ? '' : 'min-h-screen'}`}>
         <div className="bg-gray-100">
           <StoriesBar
             userEmail={email}
             reloadSignal={storiesBarReload}
+            compensarStatusBar={!embedded}
             onOpenStory={(id, meta) => void abrirStory(id, meta)}
           />
         </div>
@@ -1102,16 +1104,25 @@ function FeedPageInner() {
   )
 }
 
-export default function FeedPage() {
+function FeedSocialSuspense({ embedded = false }: { embedded?: boolean }) {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <div className={`flex items-center justify-center bg-gray-50 ${embedded ? 'min-h-[50vh]' : 'min-h-screen'}`}>
           <div className="animate-pulse text-gray-400">Carregando feed...</div>
         </div>
       }
     >
-      <FeedPageInner />
+      <FeedPageInner embedded={embedded} />
     </Suspense>
   )
+}
+
+/** Feed dos turistas e profissionais, embutido na aba da página de atividades da conta empresa. */
+export function FeedSocialEmbedded() {
+  return <FeedSocialSuspense embedded />
+}
+
+export default function FeedPage() {
+  return <FeedSocialSuspense />
 }
