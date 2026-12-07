@@ -6,6 +6,7 @@ import {
 } from '@/lib/ecossistemaConversas'
 import { filtrarCanaisDoBloco } from '@/lib/canaisEcossistema'
 import { resolverIdBlocoCanaisAdm } from '@/lib/ecossistemaCanaisAdm'
+import { adminPodeVerAvisosFinanceiroHub } from '@/lib/financeiroAvisosAdmHub'
 
 /** Remetentes que geram notificação para o perfil admin (inbox Mensageiro ADM). */
 export const ROLES_REMETENTE_NOTIFICAM_ADMIN = ['turista', 'profissional', 'empresa'] as const
@@ -164,4 +165,88 @@ export async function contarNaoLidasPorCanalIdsAdmin(
   const total = await contarMensagensNaoLidasInboxAdmin(supabase, adminUserId)
   out[inboxId] = total
   return out
+}
+
+/**
+ * Não lidas do Mensageiro ECOSSISTEMA em todos os blocos (barra do ADM geral/financeiro).
+ * A lista de canais continua contando só o bloco aberto em `contarMensagensNaoLidasInboxAdmin`.
+ */
+export async function contarMensagensNaoLidasInboxAdminTodosBlocos(
+  supabase: SupabaseClient,
+  adminUserId: string,
+): Promise<number> {
+  if (!adminUserId) return 0
+  const abertas = await listarConversasAbertasAdmEcossistema(supabase)
+  const porConversa = await contarNaoLidasEcossistemaAdmPorConversas(supabase, adminUserId, abertas)
+  return Object.values(porConversa).reduce((soma, n) => soma + n, 0)
+}
+
+/**
+ * Não lidas por ecossistema: mensageiro + avisos de plano/agendamento da empresa daquele bloco.
+ * Usado no chevron (o bloco aberto não exibe o número).
+ */
+export async function mapaNaoLidasAdmPorEcossistema(
+  supabase: SupabaseClient,
+  adminUserId: string,
+): Promise<Record<string, number>> {
+  const mapa: Record<string, number> = {}
+  if (!adminUserId) return mapa
+
+  const abertas = await listarConversasAbertasAdmEcossistema(supabase)
+  const porConversa = await contarNaoLidasEcossistemaAdmPorConversas(supabase, adminUserId, abertas)
+  for (const c of abertas) {
+    const eco = String(c.ecossistema_id ?? '').trim()
+    const n = porConversa[c.id] ?? 0
+    if (!eco || n <= 0) continue
+    mapa[eco] = (mapa[eco] ?? 0) + n
+  }
+
+  const { data: adminRow } = await supabase
+    .from('usuarios')
+    .select('admin_level, admin_permissoes')
+    .eq('id', adminUserId)
+    .maybeSingle()
+  if (!adminRow || !adminPodeVerAvisosFinanceiroHub(adminRow)) return mapa
+
+  const { data: avisos } = await supabase
+    .from('financeiro_avisos_adm_hub')
+    .select('metadata, lido_por')
+    .order('created_at', { ascending: false })
+    .limit(50)
+
+  const empresasDoAviso: string[] = []
+  for (const a of avisos ?? []) {
+    const lido = Array.isArray(a.lido_por) ? a.lido_por.map(String) : []
+    if (lido.includes(adminUserId)) continue
+    const meta =
+      a.metadata && typeof a.metadata === 'object' && !Array.isArray(a.metadata)
+        ? (a.metadata as Record<string, unknown>)
+        : {}
+    const emp = meta.empresa_id != null ? String(meta.empresa_id).trim() : ''
+    if (emp) empresasDoAviso.push(emp)
+  }
+  if (empresasDoAviso.length === 0) return mapa
+
+  const { data: vinculos } = await supabase
+    .from('empresa_ecossistemas')
+    .select('empresa_id, ecossistema_id')
+    .in('empresa_id', [...new Set(empresasDoAviso)])
+
+  const ecosPorEmpresa = new Map<string, string[]>()
+  for (const v of vinculos ?? []) {
+    const emp = v.empresa_id != null ? String(v.empresa_id) : ''
+    const eco = v.ecossistema_id != null ? String(v.ecossistema_id).trim() : ''
+    if (!emp || !eco) continue
+    const arr = ecosPorEmpresa.get(emp) ?? []
+    if (!arr.includes(eco)) arr.push(eco)
+    ecosPorEmpresa.set(emp, arr)
+  }
+
+  for (const emp of empresasDoAviso) {
+    for (const eco of ecosPorEmpresa.get(emp) ?? []) {
+      mapa[eco] = (mapa[eco] ?? 0) + 1
+    }
+  }
+
+  return mapa
 }

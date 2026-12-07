@@ -15,10 +15,11 @@ import {
   Star,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { ativarRealtime } from '@/lib/realtimeOptIn'
 import { useModoApresentacao } from '@/context/ModoApresentacaoContext'
 import { contarAtividadesMinhaContaNaoLidas } from '@/lib/atividades-feed'
 import { GUIA_ATIVIDADES_BADGE_EVENT } from '@/lib/atividades-events'
-import { GUIA_CANAIS_BADGE_EVENT } from '@/lib/canais-badge-events'
+import { GUIA_CANAIS_BADGE_EVENT, notificarBadgeCanais } from '@/lib/canais-badge-events'
 import { GUIA_FUNIL_BADGE_EVENT } from '@/lib/dashboard-funil-badge-events'
 import { contarMensagensNaoLidasCanais, invalidarCacheBadgeCanais } from '@/lib/canalBadge'
 import { contarNaoLidasFunilEmpresa } from '@/lib/dashboardFunilBadge'
@@ -405,6 +406,33 @@ export default function BottomBar() {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [authUserId])
+
+  /** ADM geral/financeiro: aviso de outro ecossistema chega mesmo fora da página de canais. */
+  useEffect(() => {
+    if (!authUserId || userRole !== 'admin') return
+    const soltarRt = ativarRealtime()
+    const ch = supabase
+      .channel(`bottombar-canais-adm-${authUserId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'ecossistema_mensagens' },
+        () => {
+          notificarBadgeCanais()
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'financeiro_avisos_adm_hub' },
+        () => {
+          notificarBadgeCanais()
+        },
+      )
+      .subscribe()
+    return () => {
+      soltarRt()
+      void supabase.removeChannel(ch)
+    }
+  }, [authUserId, userRole])
 
   /** Badge agregado do funil (recomendações + PAX + vendas) no dashboard empresa. */
   useEffect(() => {

@@ -1,8 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   contarMensagensNaoLidasInboxAdmin,
+  contarMensagensNaoLidasInboxAdminTodosBlocos,
   contarNaoLidasPorCanalIdsAdmin,
 } from '@/lib/canaisAdminVisibilidade'
+import { adminPodeTrocarBlocoCanais } from '@/lib/adminEcossistema'
 import { contarAvisosFinanceiroHubNaoLidos } from '@/lib/financeiroAvisosAdmHub'
 import {
   contarFinanceiroNaoLidasEmpresa,
@@ -290,10 +292,20 @@ export async function contarMensagensNaoLidasCanais(
         cidadePerfil = emp?.cidade != null ? String(emp.cidade) : null
         canalPorId = await carregarMapaCanaisPorIds(supabase, Array.from(canalIdsPermitidos))
       } else if (role === 'admin') {
-        const [inbox, { data: adminRow }] = await Promise.all([
-          contarMensagensNaoLidasInboxAdmin(supabase, userId),
-          buscarUsuarioCached(supabase, userId, 'admin_level, admin_permissoes'),
-        ])
+        const { data: adminRow } = await buscarUsuarioCached(
+          supabase,
+          userId,
+          'admin_level, admin_permissoes',
+        )
+        const nivel = Number(adminRow?.admin_level ?? 0)
+        const perms = adminRow?.admin_permissoes
+        const cargo =
+          perms && typeof perms === 'object' && !Array.isArray(perms)
+            ? String((perms as { cargo?: string }).cargo ?? '')
+            : ''
+        const inbox = adminPodeTrocarBlocoCanais(nivel, cargo)
+          ? await contarMensagensNaoLidasInboxAdminTodosBlocos(supabase, userId)
+          : await contarMensagensNaoLidasInboxAdmin(supabase, userId)
         const hub = await contarAvisosFinanceiroHubNaoLidos(supabase, userId, adminRow ?? {})
         const total = inbox + hub
         badgeCountCache = { userId, at: Date.now(), value: total }

@@ -210,17 +210,15 @@ export default function CanalPage() {
     return (
       <div className="flex min-h-0 flex-1 flex-col bg-gray-50">
         <div className="shrink-0 bg-[#0097b2] px-4 pb-3 pt-safe text-white shadow-sm">
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="shrink-0 text-xl font-bold">Canais ADM</h1>
-            {canaisEco.carregou ? (
-              <ChevronEcossistemaCanaisAdm
-                lista={canaisEco.lista}
-                ativo={canaisEco.ativo}
-                podeTrocar={canaisEco.podeTrocar}
-                onChange={canaisEco.setAtivoId}
-              />
-            ) : null}
-          </div>
+          <h1 className="text-xl font-bold">Canais ADM</h1>
+          {canaisEco.carregou ? (
+            <ChevronEcossistemaCanaisAdm
+              lista={canaisEco.lista}
+              ativo={canaisEco.ativo}
+              podeTrocar={canaisEco.podeTrocar}
+              onChange={canaisEco.setAtivoId}
+            />
+          ) : null}
         </div>
         <div className="flex min-h-0 min-h-[calc(100dvh-7rem)] flex-1 flex-col overflow-y-auto">
           {!canaisEco.carregou ? (
