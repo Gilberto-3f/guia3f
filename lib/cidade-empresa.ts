@@ -45,6 +45,14 @@ export function cidadeEhFozOuPuertoIguazu(cidade: string | null | undefined): bo
   return foz || puerto
 }
 
+/**
+ * Loja da tríplice fronteira (CDE, Foz ou Puerto Iguazú): categorias prontas do comparador.
+ * Outras cidades usam categoria escrita, no padrão dos serviços locais.
+ */
+export function lojaUsaCategoriasFixasTriplice(cidade: string | null | undefined): boolean {
+  return cidadeEhCiudadDelEste(cidade) || cidadeEhFozOuPuertoIguazu(cidade)
+}
+
 /** Lojas em Foz ou Puerto Iguazú (catálogo próprio; fora do comparador CDE). */
 export function empresaEhLojasBrasilOuArgentina(
   categoria: string | null | undefined,

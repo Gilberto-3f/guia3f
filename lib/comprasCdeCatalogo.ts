@@ -60,6 +60,9 @@ export type ProdutoCdeRow = {
   subcategoria_id: string | null
   marca_id: string | null
   palavras_chave: string[]
+  /** Sessão escrita (loja fora da tríplice). Quando preenchida, agrupa o catálogo no lugar da lista fixa. */
+  categoria_livre?: string | null
+  subcategoria_livre?: string | null
   categoria_nome?: string | null
   categoria_slug?: string | null
   categoria_ordem?: number
@@ -68,7 +71,20 @@ export type ProdutoCdeRow = {
   created_at?: string
 }
 
-/** Normaliza texto para agrupamento (trim, minúsculas, sem acento). */
+/** Agrupa o catálogo: lista fixa pelo id; sessão escrita pelo texto. */
+export function chaveSecaoProduto(p: {
+  categoria_id?: string | null
+  categoria_livre?: string | null
+  categoria_nome?: string | null
+}): string {
+  const livre = String(p.categoria_livre ?? p.categoria_nome ?? '').trim()
+  if (!p.categoria_id && livre) return `livre:${normalizarTextoTaxonomia(livre)}`
+  if (p.categoria_livre && String(p.categoria_livre).trim()) {
+    return `livre:${normalizarTextoTaxonomia(String(p.categoria_livre))}`
+  }
+  return p.categoria_id ?? 'outros'
+}
+
 export function normalizarTextoTaxonomia(raw: string): string {
   return String(raw ?? '')
     .normalize('NFD')
@@ -183,6 +199,8 @@ export function mapProdutoRow(raw: Record<string, unknown>): ProdutoCdeRow {
   const cat = raw.produto_categorias
   const sub = raw.produto_subcategorias
   const marca = raw.produto_marcas
+  const categoriaLivre = raw.categoria_livre != null ? String(raw.categoria_livre).trim() : ''
+  const subcategoriaLivre = raw.subcategoria_livre != null ? String(raw.subcategoria_livre).trim() : ''
 
   return {
     id: String(raw.id),
@@ -195,14 +213,17 @@ export function mapProdutoRow(raw: Record<string, unknown>): ProdutoCdeRow {
     foto_url: fotoUrl,
     site_url: raw.site_url != null ? String(raw.site_url) : null,
     ativo: raw.ativo !== false,
-    categoria_id: raw.categoria_id != null ? String(raw.categoria_id) : null,
+    categoria_id: categoriaLivre ? null : raw.categoria_id != null ? String(raw.categoria_id) : null,
+    categoria_livre: categoriaLivre || null,
+    subcategoria_livre: subcategoriaLivre || null,
     subcategoria_id: raw.subcategoria_id != null ? String(raw.subcategoria_id) : null,
     marca_id: raw.marca_id != null ? String(raw.marca_id) : null,
     palavras_chave: Array.isArray(raw.palavras_chave)
       ? raw.palavras_chave.map(String)
       : [],
-    categoria_nome:
-      cat && typeof cat === 'object' && !Array.isArray(cat) && (cat as { nome?: unknown }).nome != null
+    categoria_nome: categoriaLivre
+      ? categoriaLivre
+      : cat && typeof cat === 'object' && !Array.isArray(cat) && (cat as { nome?: unknown }).nome != null
         ? String((cat as { nome: unknown }).nome)
         : null,
     categoria_slug:
@@ -213,8 +234,9 @@ export function mapProdutoRow(raw: Record<string, unknown>): ProdutoCdeRow {
       cat && typeof cat === 'object' && !Array.isArray(cat) && (cat as { ordem?: unknown }).ordem != null
         ? Number((cat as { ordem: unknown }).ordem)
         : 999,
-    subcategoria_nome:
-      sub && typeof sub === 'object' && !Array.isArray(sub) && (sub as { nome?: unknown }).nome != null
+    subcategoria_nome: subcategoriaLivre
+      ? subcategoriaLivre
+      : sub && typeof sub === 'object' && !Array.isArray(sub) && (sub as { nome?: unknown }).nome != null
         ? String((sub as { nome: unknown }).nome)
         : null,
     marca_nome:

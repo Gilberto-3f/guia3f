@@ -5,7 +5,9 @@ import { BarChart3, Info } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useDashboardEmpresa } from '@/app/[locale]/(app-shell)/dashboard/empresa/hooks/useDashboardEmpresa'
 import { contarCliquesBotaoDinamicoMes } from '@/lib/botaoDinamicoCliques'
-import { cidadeEhCiudadDelEste, empresaCategoriaEhLojas, empresaEhLojaComCatalogo, empresaEhSegmentoLojasParaguai } from '@/lib/cidade-empresa'
+import { cidadeEhCiudadDelEste, empresaCategoriaEhLojas, empresaEhLojaComCatalogo, empresaEhSegmentoLojasParaguai, lojaUsaCategoriasFixasTriplice } from '@/lib/cidade-empresa'
+import { blocoEhTripliceFronteira, listarEcossistemasDb } from '@/lib/ecossistemas'
+import { buscarEcoIdsDaEmpresa } from '@/lib/ecossistemaFiltro'
 import { getRotuloAbaServico } from '@/lib/empresaCategoria'
 import AbaAcomodacoes from './hospedagem/AbaAcomodacoes'
 import AbaInformacoes from './hospedagem/AbaInformacoes'
@@ -120,6 +122,7 @@ export default function ConfigBotaoDinamico() {
   const ehServicosLocais = isServicosLocais(categoria)
   const ehLojaComCatalogo = empresaEhLojaComCatalogo(categoria, cidade)
   const ehLojasCde = empresaEhSegmentoLojasParaguai(categoria, cidade)
+  const [vinculoTriplice, setVinculoTriplice] = useState(false)
 
   const rotuloAba = getRotuloAbaServico(categoria)
   const textoBotao = useMemo(() => textoBotaoPreview(categoria, cidade), [categoria, cidade])
@@ -146,6 +149,32 @@ export default function ConfigBotaoDinamico() {
   useEffect(() => {
     void carregarCliques()
   }, [carregarCliques])
+
+  useEffect(() => {
+    if (!empresaId || !empresaCategoriaEhLojas(categoria)) {
+      setVinculoTriplice(false)
+      return
+    }
+    if (lojaUsaCategoriasFixasTriplice(cidade)) {
+      setVinculoTriplice(true)
+      return
+    }
+    let cancel = false
+    void (async () => {
+      const ids = await buscarEcoIdsDaEmpresa(supabase, empresaId)
+      if (cancel) return
+      if (!ids?.length) {
+        setVinculoTriplice(false)
+        return
+      }
+      const blocos = await listarEcossistemasDb(supabase)
+      if (cancel) return
+      setVinculoTriplice(blocos.some((b) => ids.includes(b.id) && blocoEhTripliceFronteira(b)))
+    })()
+    return () => {
+      cancel = true
+    }
+  }, [empresaId, categoria, cidade])
 
   const salvar = async () => {
     if (!empresaId) return
@@ -374,7 +403,11 @@ export default function ConfigBotaoDinamico() {
         </div>
 
         {abaComprasCde === 'produtos' ? (
-          <AbaProdutos empresaId={empresaId} mostrarMetatags={ehLojasCde} />
+          <AbaProdutos
+            empresaId={empresaId}
+            mostrarMetatags={ehLojasCde}
+            categoriaLivre={empresaCategoriaEhLojas(categoria) && !vinculoTriplice && !lojaUsaCategoriasFixasTriplice(cidade)}
+          />
         ) : (
           <AbaContatos
             empresaId={empresaId}

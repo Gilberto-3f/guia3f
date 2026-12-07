@@ -33,6 +33,8 @@ export type FormProdutoState = {
   lancarOferta: boolean
   percentual_desconto: string
   categoria_id: string
+  /** Sessão escrita (loja fora da tríplice fronteira). */
+  categoria: string
   subcategoria: string
   marca: string
   /** Até 5 metatags extras para o motor de busca. */
@@ -53,6 +55,7 @@ export function formProdutoVazio(): FormProdutoState {
     lancarOferta: false,
     percentual_desconto: '',
     categoria_id: '',
+    categoria: '',
     subcategoria: '',
     marca: '',
     metatags: metatagsFormFromPalavras([]),
@@ -86,6 +89,7 @@ export function formProdutoFromRow(
     lancarOferta: pct > 0,
     percentual_desconto: pct > 0 ? String(pct) : '',
     categoria_id: row.categoria_id ?? '',
+    categoria: (row.categoria_livre || row.categoria_nome || '').trim(),
     subcategoria: row.subcategoria_nome ?? '',
     marca: row.marca_nome ?? '',
     metatags: metatagsFormFromPalavras(row.palavras_chave),
@@ -97,7 +101,10 @@ export function formProdutoFromRow(
   }
 }
 
-export function validarFormProduto(form: FormProdutoState): string | null {
+export function validarFormProduto(
+  form: FormProdutoState,
+  opts?: { categoriaLivre?: boolean },
+): string | null {
   const nome = form.nome.trim()
   if (!nome) return faltouCampo('Nome')
   if (nome.length > NOME_PRODUTO_MAX) {
@@ -113,7 +120,9 @@ export function validarFormProduto(form: FormProdutoState): string | null {
       return faltouCampo('Percentual de desconto')
     }
   }
-  if (!form.categoria_id) return faltouCampo('Categoria Principal')
+  if (opts?.categoriaLivre) {
+    if (!form.categoria.trim()) return faltouCampo('Categoria')
+  } else if (!form.categoria_id) return faltouCampo('Categoria Principal')
   if (!form.subcategoria.trim()) return faltouCampo('Subcategoria')
   if (!form.marca.trim()) return faltouCampo('Marca do Produto')
   if (form.descricao.length > DESCRICAO_MAX) {
@@ -151,6 +160,8 @@ type Props = {
   mostrarMetatags?: boolean
   /** Moeda do input de preço (padrão da empresa). */
   moedaPadrao?: MoedaPadraoLoja
+  /** Fora da tríplice fronteira: categoria escrita, sem a lista fixa de CDE. */
+  categoriaLivre?: boolean
 }
 
 export default function FormProduto({
@@ -166,6 +177,7 @@ export default function FormProduto({
   onFotoRejeitadaIndiceChange,
   mostrarMetatags = true,
   moedaPadrao = 'USD',
+  categoriaLivre = false,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [metatagsAberto, setMetatagsAberto] = useState(false)
@@ -427,6 +439,22 @@ export default function FormProduto({
           ) : null}
         </div>
 
+        {categoriaLivre ? (
+          <label className={labelCls}>
+            Categoria (sessão dos produtos) *
+            <input
+              type="text"
+              value={form.categoria}
+              onChange={(e) => onChange({ ...form, categoria: e.target.value })}
+              className={inputCls}
+              placeholder="Ex: ELETRÔNICOS"
+              maxLength={80}
+            />
+            <span className="mt-1 block text-[10px] text-gray-400">
+              Agrupa os produtos nesta sessão (como pastas da lista).
+            </span>
+          </label>
+        ) : (
         <fieldset>
           <legend className={labelCls}>Categoria Principal *</legend>
           <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -452,6 +480,7 @@ export default function FormProduto({
             })}
           </div>
         </fieldset>
+        )}
 
         <label className={labelCls}>
           Subcategoria *

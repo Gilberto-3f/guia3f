@@ -34,6 +34,7 @@ import {
 import { normalizarMoedaPadrao, type MoedaPadraoLoja } from '@/lib/comprasCdeMoedaPadrao'
 import { iconeCategoriaProduto } from '@/lib/comprasCdeCategoriaIcone'
 import {
+  chaveSecaoProduto,
   mapProdutoRow,
   precoFinalUsd,
   type ProdutoCdeRow,
@@ -44,6 +45,7 @@ const COR = '#0097b2'
 const SELECT_PRODUTOS = `
   id, empresa_id, nome, descricao, preco_usd, percentual_desconto,
   fotos, foto_url, site_url, ativo, categoria_id, subcategoria_id, marca_id,
+  categoria_livre, subcategoria_livre,
   palavras_chave, created_at,
   produto_categorias ( id, nome, ordem, slug ),
   produto_subcategorias ( nome ),
@@ -193,7 +195,7 @@ export default function DrawerProdutosCde({
       const produtos = (prodRes.data ?? []).map((r) => mapProdutoRow(r as Record<string, unknown>))
       const map = new Map<string, SecaoCategoria>()
       for (const p of produtos) {
-        const key = p.categoria_id ?? 'outros'
+        const key = chaveSecaoProduto(p)
         if (!map.has(key)) {
           map.set(key, {
             categoriaId: key,

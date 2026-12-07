@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { uploadFotosProduto } from '@/lib/comprasCdeFotos'
 import {
   COR_AZUL_LOGO,
+  chaveSecaoProduto,
   mapProdutoRow,
   type ProdutoCategoriaRow,
   type ProdutoCdeRow,
@@ -45,6 +46,8 @@ type Props = {
   empresaId: string
   /** Metatags só para lojas CDE (busca no Compras CDE). */
   mostrarMetatags?: boolean
+  /** Loja fora da tríplice fronteira: categoria escrita, sem a lista fixa. */
+  categoriaLivre?: boolean
 }
 
 type SecaoCategoria = {
@@ -58,13 +61,14 @@ type SecaoCategoria = {
 const SELECT_PRODUTO = `
   id, empresa_id, nome, descricao, preco_usd, percentual_desconto,
   fotos, foto_url, site_url, ativo, categoria_id, subcategoria_id, marca_id,
+  categoria_livre, subcategoria_livre,
   palavras_chave, created_at,
   produto_categorias ( id, nome, ordem, slug ),
   produto_subcategorias ( nome ),
   produto_marcas ( nome )
 `
 
-export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props) {
+export default function AbaProdutos({ empresaId, mostrarMetatags = true, categoriaLivre = false }: Props) {
   const [lista, setLista] = useState<ProdutoCdeRow[]>([])
   const [pendentes, setPendentes] = useState<ProdutoCdeRow[]>([])
   const [categorias, setCategorias] = useState<ProdutoCategoriaRow[]>([])
@@ -152,7 +156,7 @@ export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props
   const secoes = useMemo((): SecaoCategoria[] => {
     const map = new Map<string, SecaoCategoria>()
     for (const p of lista) {
-      const key = p.categoria_id ?? 'outros'
+      const key = chaveSecaoProduto(p)
       if (!map.has(key)) {
         map.set(key, {
           categoriaId: key,
@@ -204,14 +208,14 @@ export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props
   }
 
   const salvar = async () => {
-    const msg = validarFormProduto(form)
+    const msg = validarFormProduto(form, { categoriaLivre })
     if (msg) {
       setFotoRejeitadaIndice(null)
       setErro(msg)
       return
     }
-    const cat = categorias.find((c) => c.id === form.categoria_id)
-    if (!cat) {
+    const cat = categoriaLivre ? null : categorias.find((c) => c.id === form.categoria_id)
+    if (!categoriaLivre && !cat) {
       setFotoRejeitadaIndice(null)
       setErro('Categoria inválida.')
       return
@@ -225,8 +229,25 @@ export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props
     const editandoPendente = Boolean(form.id && pendentes.some((p) => p.id === form.id))
 
     try {
-      const sub = await resolverOuCriarSubcategoria(supabase, form.categoria_id, form.subcategoria)
+      const sub = categoriaLivre
+        ? null
+        : await resolverOuCriarSubcategoria(supabase, form.categoria_id, form.subcategoria)
       const marca = await resolverOuCriarMarca(supabase, form.marca)
+      const taxonomia = categoriaLivre
+        ? {
+            categoria_id: null,
+            subcategoria_id: null,
+            categoria_livre: form.categoria.trim(),
+            subcategoria_livre: form.subcategoria.trim(),
+            categoria_drena: null,
+          }
+        : {
+            categoria_id: form.categoria_id,
+            subcategoria_id: sub!.id,
+            categoria_livre: null,
+            subcategoria_livre: null,
+            categoria_drena: cat!.slug,
+          }
       let precoUsd = 0
       if (form.informarValor) {
         const valorDigitado = Number(form.preco_usd.replace(',', '.'))
@@ -266,10 +287,8 @@ export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props
             fotos,
             foto_url: fotos[0] ?? null,
             site_url: site || null,
-            categoria_id: form.categoria_id,
-            subcategoria_id: sub.id,
+            ...taxonomia,
             marca_id: marca.id,
-            categoria_drena: cat.slug,
             marca: marca.nome,
             palavras_chave: palavras,
             // Pendente continua inativo; publicado permanece ativo.
@@ -290,10 +309,8 @@ export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props
             percentual_desconto: pct,
             fotos: [],
             site_url: site || null,
-            categoria_id: form.categoria_id,
-            subcategoria_id: sub.id,
+            ...taxonomia,
             marca_id: marca.id,
-            categoria_drena: cat.slug,
             marca: marca.nome,
             palavras_chave: palavras,
             ativo: false,
@@ -468,6 +485,7 @@ export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props
           }}
           mostrarMetatags={mostrarMetatags}
           moedaPadrao={moedaPadrao}
+          categoriaLivre={categoriaLivre}
         />
       ) : (
         <>
