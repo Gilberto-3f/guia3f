@@ -18,7 +18,10 @@ import {
 import { buscarVistoEmOutroFinanceiro } from '@/lib/financeiroMensageiroLeitura'
 import { idUltimaMensagemPropriaVistaPeloOutro } from '@/lib/chatVisto'
 import FinanceiroAvisosAdmHub from '@/components/canal/FinanceiroAvisosAdmHub'
+import CanalNaoLidasBadge from '@/components/CanalNaoLidasBadge'
 import { useEcossistemaCanaisAdm } from '@/hooks/useEcossistemaCanaisAdm'
+import { contarAvisosFinanceiroHubNaoLidos } from '@/lib/financeiroAvisosAdmHub'
+import { GUIA_CANAIS_BADGE_EVENT } from '@/lib/canais-badge-events'
 
 const INPUT_FIN = 'text-gray-900 placeholder:text-gray-500 caret-gray-900'
 const AVATAR_QUADRADO = 'shrink-0 rounded-md object-cover'
@@ -208,7 +211,52 @@ export default function CanalFinanceiroAdm({ embedded = false }: { embedded?: bo
   const [carregandoDesempenho, setCarregandoDesempenho] = useState(false)
   const [restaurado, setRestaurado] = useState(false)
   const [adminUserId, setAdminUserId] = useState('')
+  const [avisosEmpresaNaoLidos, setAvisosEmpresaNaoLidos] = useState(0)
   const { ativoId: ecoAdmId } = useEcossistemaCanaisAdm()
+
+  const recarregarAvisosEmpresa = useCallback(async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    const uid = session?.user?.id
+    if (!uid) {
+      setAvisosEmpresaNaoLidos(0)
+      return
+    }
+    const { data: adminRow } = await supabase
+      .from('usuarios')
+      .select('admin_level, admin_permissoes')
+      .eq('id', uid)
+      .maybeSingle()
+    const n = await contarAvisosFinanceiroHubNaoLidos(supabase, uid, adminRow ?? {})
+    setAvisosEmpresaNaoLidos(n)
+  }, [])
+
+  useEffect(() => {
+    void recarregarAvisosEmpresa()
+    const onBadge = () => {
+      void recarregarAvisosEmpresa()
+    }
+    window.addEventListener(GUIA_CANAIS_BADGE_EVENT, onBadge)
+
+    const soltarRt = ativarRealtime()
+    const ch = supabase
+      .channel('canal-financeiro-adm-aba-empresas')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'financeiro_avisos_adm_hub' },
+        () => {
+          void recarregarAvisosEmpresa()
+        },
+      )
+      .subscribe()
+
+    return () => {
+      window.removeEventListener(GUIA_CANAIS_BADGE_EVENT, onBadge)
+      soltarRt()
+      void supabase.removeChannel(ch)
+    }
+  }, [recarregarAvisosEmpresa])
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
@@ -564,10 +612,11 @@ export default function CanalFinanceiroAdm({ embedded = false }: { embedded?: bo
         <button
           type="button"
           role="tab"
-          className={abaCls(aba === 'empresa')}
+          className={`${abaCls(aba === 'empresa')} inline-flex items-center justify-center gap-1.5`}
           onClick={() => setAba('empresa')}
         >
           Empresas
+          <CanalNaoLidasBadge count={avisosEmpresaNaoLidos} />
         </button>
         <button
           type="button"
