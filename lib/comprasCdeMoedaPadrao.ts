@@ -23,6 +23,30 @@ export function normalizarMoedaPadrao(v: unknown): MoedaPadraoLoja {
   return isMoedaPadraoLoja(v) ? v : 'USD'
 }
 
+function chaveMoedaPadraoDefinida(empresaId: string) {
+  return `guia3f.moedaPadraoDefinida.${empresaId}`
+}
+
+/** A empresa gravou a moeda em AJUSTES (ou saiu do padrão USD do banco). */
+export function moedaPadraoJaDefinida(empresaId: string, moedaAtual: unknown): boolean {
+  if (isMoedaPadraoLoja(moedaAtual) && moedaAtual !== 'USD') return true
+  if (typeof window === 'undefined' || !empresaId) return false
+  try {
+    return window.localStorage.getItem(chaveMoedaPadraoDefinida(empresaId)) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function marcarMoedaPadraoDefinida(empresaId: string) {
+  if (typeof window === 'undefined' || !empresaId) return
+  try {
+    window.localStorage.setItem(chaveMoedaPadraoDefinida(empresaId), '1')
+  } catch {
+    /* armazenamento indisponível: o aviso pode reaparecer neste aparelho */
+  }
+}
+
 export const LABEL_MOEDA_PADRAO: Record<MoedaPadraoLoja, string> = {
   USD: 'Dólar',
   BRL: 'Real',

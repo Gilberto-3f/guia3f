@@ -26,6 +26,7 @@ import {
   type CotacaoMap,
 } from '@/lib/comprasCdeHub'
 import {
+  moedaPadraoJaDefinida,
   moedaPadraoParaUsd,
   normalizarMoedaPadrao,
   type MoedaPadraoLoja,
@@ -84,6 +85,7 @@ export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props
     nome_usuario: string | null
   }>({ usuario_id: null, nome_usuario: null })
   const [moedaPadrao, setMoedaPadrao] = useState<MoedaPadraoLoja>('USD')
+  const [avisoMoedaPadrao, setAvisoMoedaPadrao] = useState(false)
   const [cotacoes, setCotacoes] = useState<CotacaoMap>({
     USD: 0.2,
     EUR: 0.18,
@@ -189,6 +191,10 @@ export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props
     setForm(formProdutoVazio())
     setFormAberto(true)
     setErro(null)
+    const primeiroCadastro = lista.length === 0 && pendentes.length === 0
+    if (primeiroCadastro && !moedaPadraoJaDefinida(empresaId, moedaPadrao)) {
+      setAvisoMoedaPadrao(true)
+    }
   }
 
   const abrirEditar = (row: ProdutoCdeRow) => {
@@ -410,6 +416,32 @@ export default function AbaProdutos({ empresaId, mostrarMetatags = true }: Props
 
   return (
     <div className="space-y-4">
+      {avisoMoedaPadrao ? (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="aviso-moeda-padrao-titulo"
+            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl"
+          >
+            <h2 id="aviso-moeda-padrao-titulo" className="text-base font-bold text-gray-900">
+              Defina a moeda padrão
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-gray-600">
+              Antes de informar o valor do produto, escolha a moeda padrão em AJUSTES e salve. O
+              cadastro começa em dólar. Se o preço for em real, defina a moeda primeiro.
+            </p>
+            <button
+              type="button"
+              onClick={() => setAvisoMoedaPadrao(false)}
+              className="mt-4 w-full rounded-xl py-2.5 text-sm font-bold text-white"
+              style={{ backgroundColor: COR_AZUL_LOGO }}
+            >
+              ENTENDI
+            </button>
+          </div>
+        </div>
+      ) : null}
       {!formAberto && erro ? (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{erro}</div>
       ) : null}

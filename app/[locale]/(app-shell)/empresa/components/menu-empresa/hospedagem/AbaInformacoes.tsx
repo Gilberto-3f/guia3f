@@ -15,6 +15,7 @@ import {
   FLAG_MOEDA_PADRAO,
   LABEL_MOEDA_PADRAO,
   MOEDAS_PADRAO_LOJA,
+  marcarMoedaPadraoDefinida,
   normalizarMoedaPadrao,
   type MoedaPadraoLoja,
 } from '@/lib/comprasCdeMoedaPadrao'
@@ -228,6 +229,7 @@ export default function AbaInformacoes({
         .update({ moeda_padrao: moedaPadrao })
         .eq('id', empresaId)
       if (error) throw error
+      marcarMoedaPadraoDefinida(empresaId)
       setMsgMoeda('Salvo com sucesso!')
       onSalvo?.()
       window.dispatchEvent(new Event('perfil-atualizado'))
