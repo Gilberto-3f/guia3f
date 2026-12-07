@@ -118,29 +118,21 @@ async function carregarPresencaPublicaRaw(
   agora = new Date(),
 ): Promise<PresencaIdsCache> {
   const iso = agoraIso(agora)
-  const ac = new AbortController()
-  const timer = setTimeout(() => ac.abort(), 5_000)
-  const sinal = <T,>(q: T): T => {
-    const b = q as { abortSignal?: (s: AbortSignal) => T }
-    return typeof b.abortSignal === 'function' ? b.abortSignal(ac.signal) : q
-  }
   let degRes: { data: { empresa_id?: unknown }[] | null; error: { message?: string } | null }
   let assRows: Awaited<ReturnType<typeof buscarAssinaturasPresencaPublica>>
   let gratisRes: { data: { id?: unknown }[] | null; error: { message?: string } | null }
   let legadoRes: { data: { id?: unknown }[] | null; error: { message?: string } | null }
   try {
   ;[degRes, assRows, gratisRes, legadoRes] = await Promise.all([
-    sinal(
-      supabase
+    supabase
       .from('empresa_degustacoes')
       .select('empresa_id')
       .eq('status', 'ativa')
       .gt('expira_em', iso),
-    ),
     // RPC: bypass RLS dono/admin — turista vê só empresas com ciclo regular.
-    buscarAssinaturasPresencaPublica(supabase, null, ac.signal),
-    buscarIdsEmpresasGratuitasProfissional(supabase, ac.signal),
-    buscarIdsEmpresasPlanoCampoLegado(supabase, ac.signal),
+    buscarAssinaturasPresencaPublica(supabase, null),
+    buscarIdsEmpresasGratuitasProfissional(supabase),
+    buscarIdsEmpresasPlanoCampoLegado(supabase),
   ])
 
   const degErr = degRes.error
@@ -187,9 +179,7 @@ async function carregarPresencaPublicaRaw(
   const CHUNK = 80
   for (let i = 0; i < empIds.length; i += CHUNK) {
     const slice = empIds.slice(i, i + CHUNK)
-    let chunkQ = supabase.from('empresas').select('usuario_id').in('id', slice)
-    chunkQ = chunkQ.abortSignal(ac.signal)
-    const { data, error } = await chunkQ
+    const { data, error } = await supabase.from('empresas').select('usuario_id').in('id', slice)
     if (error) {
       console.warn('[empresaPresencaPublica] usuario_id chunk:', error.message)
       if (presencaCache) return presencaCache
@@ -208,8 +198,6 @@ async function carregarPresencaPublicaRaw(
     console.warn('[empresaPresencaPublica] consulta interrompida:', err)
     if (presencaCache) return presencaCache
     return { at: Date.now(), empIds: [], usuarioIds: [] }
-  } finally {
-    clearTimeout(timer)
   }
 }
 
