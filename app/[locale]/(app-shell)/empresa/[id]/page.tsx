@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
-import { ArrowLeft, Camera, FileText, Globe2, MapPin, Star } from 'lucide-react'
+import { ArrowLeft, Camera, FileText, Globe2, MapPin, Plus, Star } from 'lucide-react'
 import { useRouter } from '@/i18n/navigation'
 import { supabase } from '@/lib/supabase'
 import { ativarRealtime } from '@/lib/realtimeOptIn'
@@ -104,7 +104,7 @@ export default function EmpresaPage() {
   }, [])
   const planoEmpresa =
     empresa && empresa.plano != null ? String(empresa.plano) : null
-  const { featurePublicaLiberada } = useEmpresaServicosPlano(planoEmpresa, empresaId || null, {
+  const { featurePublicaLiberada, menuLiberado, loading: planoServicosLoading } = useEmpresaServicosPlano(planoEmpresa, empresaId || null, {
     aguardarEmpresa: loading,
     somenteAnfitriao: Boolean(empresa?.somente_anfitriao || empresa?.somente_guia || empresa?.somente_van),
   })
@@ -130,6 +130,15 @@ export default function EmpresaPage() {
     featurePublicaLiberada('botao_dinamico') &&
     (ehDonoEmpresa || empresaVerificada)
   const mostrarChamarCorrida = !loading && empresa != null && featurePublicaLiberada('botao_chamar_corrida')
+  /**
+   * Atalho Criar: só o proprietário da página, com o mesmo gate do chevron Empresa
+   * (Rede Social / feed-stories). Visitantes não veem.
+   */
+  const mostrarCriarPost =
+    !loading &&
+    !planoServicosLoading &&
+    ehDonoEmpresa &&
+    menuLiberado('feed-stories')
 
   useEffect(() => {
     if (!empresaId || !usuarioId || meuRole !== 'turista') {
@@ -633,8 +642,12 @@ export default function EmpresaPage() {
         </div>
 
         <div
-          className={`mx-auto mt-3 grid max-w-md gap-5 px-2 ${
-            mostrarBotaoDinamico ? 'grid-cols-3' : 'grid-cols-2'
+          className={`mx-auto mt-3 grid max-w-md px-2 ${
+            mostrarBotaoDinamico && mostrarCriarPost
+              ? 'grid-cols-4 gap-2'
+              : mostrarBotaoDinamico || mostrarCriarPost
+                ? 'grid-cols-3 gap-3'
+                : 'grid-cols-2 gap-5'
           }`}
         >
           <button
@@ -673,6 +686,17 @@ export default function EmpresaPage() {
             >
               <IconeAbaServico className="h-5 w-5 shrink-0 text-current" strokeWidth={2} aria-hidden />
               <span className="mt-1.5 max-w-full truncate text-sm font-normal leading-none">{rotuloServico}</span>
+            </button>
+          ) : null}
+          {mostrarCriarPost ? (
+            <button
+              type="button"
+              onClick={() => router.push('/feed/criar')}
+              aria-label="Criar publicação"
+              className="flex min-w-0 flex-col items-center justify-center rounded-lg px-1 py-1.5 text-center text-black transition-colors hover:bg-gray-100 active:bg-gray-200"
+            >
+              <Plus className="h-5 w-5 shrink-0 text-current" strokeWidth={2} aria-hidden />
+              <span className="mt-1.5 text-sm font-normal leading-none">Criar</span>
             </button>
           ) : null}
         </div>
