@@ -3355,7 +3355,7 @@ export default function AtividadesPage() {
       <header
         className={
           contaEmpresaPura
-            ? 'sticky z-30 overflow-visible border-b border-white/20 bg-[#0097b2] px-3 pb-2 shadow-sm sm:px-4 sm:pb-3'
+            ? 'sticky z-30 overflow-visible border-b border-gray-200 bg-[#f5f5f5] px-3 pb-2 shadow-sm sm:px-4 sm:pb-3'
             : 'sticky top-0 z-30 overflow-visible border-b border-white/20 bg-[#0097b2] px-3 pb-2 pt-safe shadow-sm sm:px-4 sm:pb-3'
         }
         style={
@@ -3372,9 +3372,23 @@ export default function AtividadesPage() {
               }`}
               aria-hidden={pesquisaAberta}
             >
-              <h1 className="text-lg font-bold tracking-tight text-white sm:text-xl">ATIVIDADES</h1>
-              <p className="text-center text-xs font-medium leading-tight text-white/90 sm:text-sm">
-                {somenteMinhaContaEmpresa ? 'Minha Conta' : 'Atividades recentes'}
+              <h1
+                className={`text-lg font-bold tracking-tight sm:text-xl ${
+                  contaEmpresaPura ? 'text-[#0097b2]' : 'text-white'
+                }`}
+              >
+                {contaEmpresaPura ? 'INTERAÇÕES' : 'ATIVIDADES'}
+              </h1>
+              <p
+                className={`text-center text-xs font-medium leading-tight sm:text-sm ${
+                  contaEmpresaPura ? 'text-[#0097b2]' : 'text-white/90'
+                }`}
+              >
+                {contaEmpresaPura
+                  ? 'na minha conta'
+                  : somenteMinhaContaEmpresa
+                    ? 'Minha Conta'
+                    : 'Atividades recentes'}
               </p>
             </div>
             <div className="relative z-10 flex min-w-0 flex-1 items-center justify-end gap-2">
@@ -3420,7 +3434,11 @@ export default function AtividadesPage() {
             </div>
             <button
               type="button"
-              className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/95 text-[#0097b2] shadow-sm ring-1 ring-white/40 transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+              className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/95 text-[#0097b2] shadow-sm transition hover:bg-white focus:outline-none focus-visible:ring-2 ${
+                contaEmpresaPura
+                  ? 'ring-1 ring-gray-200 focus-visible:ring-[#0097b2]/40'
+                  : 'ring-1 ring-white/40 focus-visible:ring-white/80'
+              }`}
               aria-label={pesquisaAberta ? 'Fechar pesquisa' : 'Abrir pesquisa de usuários'}
               aria-expanded={pesquisaAberta}
               onMouseDown={(e) => e.preventDefault()}
