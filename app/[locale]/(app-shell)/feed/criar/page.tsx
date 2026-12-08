@@ -15,7 +15,7 @@ import { flushSync } from 'react-dom'
 import { usePathname, useSearchParams, useRouter as useNextRouter } from 'next/navigation'
 import Image from 'next/image'
 import { useRouter } from '@/i18n/navigation'
-import { Camera, FileText, Images, MapPin, Ratio, Search, X } from 'lucide-react'
+import { Camera, FileText, Images, MapPin, Ratio, Search, Video, X } from 'lucide-react'
 import CriarFotoDreamBackdrop from '@/components/feed/CriarFotoDreamBackdrop'
 import CriarPostRecorteMovel from '@/components/feed/CriarPostRecorteMovel'
 import LoadingOverlay from '@/components/LoadingOverlay'
@@ -38,8 +38,16 @@ import {
   buscarEmpresasParaMarcacaoFoto,
   type EmpresaMarcadaBusca,
 } from '@/lib/marcacaoEmpresaPost'
+import {
+  VIDEO_REEL_MAX_BYTES,
+  VIDEO_REEL_MAX_SEGUNDOS,
+  capturarCapaVideo,
+  extensaoVideoReel,
+  lerDuracaoVideoSegundos,
+  videoReelAceito,
+} from '@/lib/videoReelPublicacao'
 
-type Aba = 'foto' | 'texto'
+type Aba = 'foto' | 'texto' | 'video'
 
 type FormatoFoto = 'portrait' | 'square' | 'landscape'
 
@@ -64,9 +72,12 @@ function tabCls(ativo: boolean) {
   }`
 }
 
-/** Padrão: FOTO. Aba texto só com `?aba=texto`. */
+/** Padrão: FOTO. `?aba=texto` ou `?aba=video`. */
 function daUrlParaAba(sp: ReturnType<typeof useSearchParams>): Aba {
-  return sp.get('aba') === 'texto' ? 'texto' : 'foto'
+  const raw = sp.get('aba')
+  if (raw === 'texto') return 'texto'
+  if (raw === 'video') return 'video'
+  return 'foto'
 }
 
 /** Reserva espaço para a `BottomBar` fixa (`pb-14` ≈ 3.5rem) no painel TEXTO. */
@@ -159,16 +170,19 @@ function CriarPublicacaoPageInner() {
       router.replace('/feed')
     }
   }, [gateFeedLoading, podeInteragirFeedSocial, avisarBloqueioFeed, router])
-  const [aba, setAba] = useState<Aba>(() =>
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('aba') === 'texto'
-      ? 'texto'
-      : 'foto'
-  )
+  const [aba, setAba] = useState<Aba>(() => {
+    if (typeof window === 'undefined') return 'foto'
+    const raw = new URLSearchParams(window.location.search).get('aba')
+    if (raw === 'texto') return 'texto'
+    if (raw === 'video') return 'video'
+    return 'foto'
+  })
 
   const sincronizarUrlComAba = useCallback(
     (next: Aba) => {
       const params = new URLSearchParams(searchParams.toString())
       if (next === 'texto') params.set('aba', 'texto')
+      else if (next === 'video') params.set('aba', 'video')
       else params.delete('aba')
       const qs = params.toString()
       nextRouter.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
@@ -205,6 +219,12 @@ function CriarPublicacaoPageInner() {
     if (aba !== 'foto') irParaFoto()
   }, [agendarCardKey, aba, irParaFoto])
 
+  const irParaVideo = useCallback(() => {
+    if (performance.now() < ignorarIrParaTextoAteRef.current) return
+    flushSync(() => setAba('video'))
+    sincronizarUrlComAba('video')
+  }, [sincronizarUrlComAba])
+
   const irParaTexto = useCallback(() => {
     if (performance.now() < ignorarIrParaTextoAteRef.current) return
     flushSync(() => setAba('texto'))
@@ -222,6 +242,9 @@ function CriarPublicacaoPageInner() {
     }
   }, [sincronizarUrlComAba])
 
+  const [videoArquivo, setVideoArquivo] = useState<File | null>(null)
+  const [videoPreview, setVideoPreview] = useState<string | null>(null)
+  const [videoDuracao, setVideoDuracao] = useState<number | null>(null)
   const [texto, setTexto] = useState('')
   const [fotoPreview, setFotoPreview] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -273,8 +296,41 @@ function CriarPublicacaoPageInner() {
   const navegandoParaFotoRef = useRef(false)
   /** Fototeca / galeria (sem `capture`); no iOS o seletor nativo reúne outras origens. */
   const inputFototecaRef = useRef<HTMLInputElement | null>(null)
+  const inputVideoRef = useRef<HTMLInputElement | null>(null)
   const textareaTextoRef = useRef<HTMLTextAreaElement | null>(null)
   const textareaLegendaFotoRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const onVideoSelecionado = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!videoReelAceito(file)) {
+      alert('Escolha um vídeo MP4 ou MOV.')
+      return
+    }
+    if (file.size > VIDEO_REEL_MAX_BYTES) {
+      alert('O arquivo passa de 20 MB. Envie um vídeo mais leve.')
+      return
+    }
+    try {
+      const duracao = await lerDuracaoVideoSegundos(file)
+      if (duracao > VIDEO_REEL_MAX_SEGUNDOS + 0.4) {
+        alert('O vídeo passa de 1:30. Escolha um trecho mais curto.')
+        return
+      }
+      setVideoArquivo(file)
+      setVideoDuracao(duracao)
+      setVideoPreview((prev) => {
+        if (prev?.startsWith('blob:')) URL.revokeObjectURL(prev)
+        return URL.createObjectURL(file)
+      })
+      setPainelFormato(false)
+      setPainelDescricao(false)
+      setPainelMarcacao(false)
+    } catch {
+      alert('Não foi possível ler esse vídeo.')
+    }
+  }
 
   const onFotoSelecionada = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -359,14 +415,18 @@ function CriarPublicacaoPageInner() {
     }
 
     const monitorar =
-      aba === 'texto' || (aba === 'foto' && painelDescricao && Boolean(fotoPreview))
+      aba === 'texto' ||
+      (aba === 'foto' && painelDescricao && Boolean(fotoPreview)) ||
+      (aba === 'video' && painelDescricao && Boolean(videoPreview))
 
     if (!monitorar) {
       emit(false)
       return
     }
 
-    const soLegendaFoto = aba === 'foto' && painelDescricao && Boolean(fotoPreview)
+    const soLegendaFoto =
+      (aba === 'foto' && painelDescricao && Boolean(fotoPreview)) ||
+      (aba === 'video' && painelDescricao && Boolean(videoPreview))
 
     const tecladoProvavelmenteVisivel = () => {
       const vv = window.visualViewport
@@ -402,11 +462,26 @@ function CriarPublicacaoPageInner() {
       document.removeEventListener('focusout', check)
       emit(false)
     }
-  }, [aba, painelDescricao, fotoPreview])
+  }, [aba, painelDescricao, fotoPreview, videoPreview])
 
   const abrirSeletorFotoNativo = useCallback(() => {
     dispararSeletorFicheiro(inputFototecaRef.current)
   }, [dispararSeletorFicheiro])
+
+  const abrirSeletorVideoNativo = useCallback(() => {
+    dispararSeletorFicheiro(inputVideoRef.current)
+  }, [dispararSeletorFicheiro])
+
+  const videoPreviewRef = useRef<string | null>(null)
+  useEffect(() => {
+    videoPreviewRef.current = videoPreview
+  }, [videoPreview])
+  useEffect(() => {
+    return () => {
+      const url = videoPreviewRef.current
+      if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
+    }
+  }, [])
 
   const atualizarLayoutTexto = useCallback(() => {
     if (abaRef.current !== 'texto') return
@@ -570,7 +645,7 @@ function CriarPublicacaoPageInner() {
     })
   }
 
-  const handleSubmit = async (origem: 'foto' | 'texto') => {
+  const handleSubmit = async (origem: 'foto' | 'texto' | 'video') => {
     if (loading) return
     if (!podeInteragirFeedSocial) {
       avisarBloqueioFeed()
@@ -578,8 +653,10 @@ function CriarPublicacaoPageInner() {
     }
     if (origem === 'foto') {
       if (!fotoPreview || formatoFoto == null || !pixelCrop) return
-    } else {
-      if (!texto.trim()) return
+    } else if (origem === 'video') {
+      if (!videoArquivo || videoDuracao == null || videoDuracao > VIDEO_REEL_MAX_SEGUNDOS + 0.4) return
+    } else if (!texto.trim()) {
+      return
     }
 
     setLoadingMsg('Preparando sua publicação…')
@@ -596,6 +673,9 @@ function CriarPublicacaoPageInner() {
       }
 
       let fotoUrl: string | null = null
+      let conteudoVideoUrl: string | null = null
+      let posterUrl: string | null = null
+      let duracaoSegundos: number | null = null
       let fileToUpload: File | null = null
 
       if (origem === 'foto' && fotoPreview && formatoFoto != null && pixelCrop) {
@@ -641,8 +721,44 @@ function CriarPublicacaoPageInner() {
         fotoUrl = pub.publicUrl
       }
 
+      if (origem === 'video' && videoArquivo) {
+        setLoadingMsg('Preparando capa…')
+        const capa = await capturarCapaVideo(videoArquivo)
+        const ext = extensaoVideoReel(videoArquivo)
+        const stamp = Date.now()
+        const videoPath = `${session.user.id}/${stamp}.${ext}`
+        const posterPath = `${session.user.id}/${stamp}-capa.jpg`
+        setLoadingMsg('Enviando vídeo…')
+        const { error: erroVideo } = await supabase.storage.from('posts').upload(videoPath, videoArquivo, {
+          upsert: false,
+          contentType: ext === 'mov' ? 'video/quicktime' : 'video/mp4',
+        })
+        if (erroVideo) throw erroVideo
+        const { error: erroCapa } = await supabase.storage.from('posts').upload(
+          posterPath,
+          new File([capa], `${stamp}-capa.jpg`, { type: 'image/jpeg' }),
+          { upsert: false, contentType: 'image/jpeg' },
+        )
+        if (erroCapa) throw erroCapa
+        conteudoVideoUrl = supabase.storage.from('posts').getPublicUrl(videoPath).data.publicUrl
+        posterUrl = supabase.storage.from('posts').getPublicUrl(posterPath).data.publicUrl
+        fotoUrl = posterUrl
+        duracaoSegundos = Math.min(
+          VIDEO_REEL_MAX_SEGUNDOS,
+          Math.max(1, Math.round(videoDuracao ?? 1)),
+        )
+      }
+
       const tipo =
-        origem === 'texto' ? 'texto' : fotoUrl && texto.trim() ? 'misto' : fotoUrl ? 'foto' : 'texto'
+        origem === 'video'
+          ? 'video'
+          : origem === 'texto'
+            ? 'texto'
+            : fotoUrl && texto.trim()
+              ? 'misto'
+              : fotoUrl
+                ? 'foto'
+                : 'texto'
 
       setLoadingMsg('Criando publicação…')
       const roleUsuario = userRole != null ? String(userRole) : 'turista'
@@ -699,15 +815,25 @@ function CriarPublicacaoPageInner() {
         empresa_id: publicarComoEmpresa && empresaIdPost ? empresaIdPost : null,
         texto: !texto.trim() ? null : texto,
         foto_url: fotoUrl,
-        conteudo_url: fotoUrl,
+        conteudo_url: origem === 'video' ? conteudoVideoUrl : fotoUrl,
         tipo,
+        ...(origem === 'video'
+          ? { poster_url: posterUrl, duracao_segundos: duracaoSegundos }
+          : {}),
         empresa_marcada_id:
-          origem === 'foto' && podeMarcarEmpresa && empresaMarcada?.empresaId
+          (origem === 'foto' || origem === 'video') && podeMarcarEmpresa && empresaMarcada?.empresaId
             ? empresaMarcada.empresaId
             : null,
       })
 
-      if (error) throw error
+      if (error) {
+        const msg = error.message ?? ''
+        if (origem === 'video' && /poster_url|duracao_segundos/i.test(msg)) {
+          alert('Falta aplicar no banco a migration dos vídeos (posts_video_reel).')
+          return
+        }
+        throw error
+      }
 
       setLoadingMsg('Publicado! Redirecionando…')
       const destinoEmpresa = await obterUrlPosPublicacaoEmpresa(supabase)
@@ -761,12 +887,12 @@ function CriarPublicacaoPageInner() {
 
   /** Sem preview na FOTO: altura só pelo conteúdo — evita faixa vazia enorme entre o texto e a BottomBar (`min-h-[100dvh]` + pouco conteúdo). */
   const alturaMinRaiz =
-    aba === 'foto' && !fotoPreview ? 'min-h-0' : 'min-h-[100dvh]'
+    (aba === 'foto' && !fotoPreview) || (aba === 'video' && !videoPreview) ? 'min-h-0' : 'min-h-[100dvh]'
 
   return (
     <div
       className={`relative isolate flex ${alturaMinRaiz} flex-col overflow-hidden ${
-        aba === 'foto'
+        aba === 'foto' || aba === 'video'
           ? 'bg-[#f0f9ff]'
           : 'bg-gradient-to-br from-[#faf8f3] from-[12%] via-white via-[48%] to-stone-300'
       } ${aba === 'texto' ? 'pb-0' : ''}`}
@@ -775,7 +901,7 @@ function CriarPublicacaoPageInner() {
       {loading ? (
         <LoadingOverlay mensagem={loadingMsg} iniciadoEm={loadingInicioMs} detalhe="Aguarde, não feche esta tela." />
       ) : null}
-      {aba === 'foto' ? (
+      {aba === 'foto' || aba === 'video' ? (
         <CriarFotoDreamBackdrop />
       ) : (
         <>
@@ -801,6 +927,14 @@ function CriarPublicacaoPageInner() {
         aria-label="Escolher foto na fototeca"
         onChange={onFotoSelecionada}
       />
+      <input
+        ref={inputVideoRef}
+        type="file"
+        accept="video/mp4,video/quicktime,.mp4,.mov"
+        className="sr-only"
+        aria-label="Escolher vídeo"
+        onChange={(e) => void onVideoSelecionado(e)}
+      />
 
       <div
         ref={headerRef}
@@ -818,6 +952,11 @@ function CriarPublicacaoPageInner() {
           >
             FOTO
           </button>
+          {!agendarCardKey ? (
+            <button type="button" className={tabCls(aba === 'video')} onClick={() => irParaVideo()}>
+              VÍDEO
+            </button>
+          ) : null}
           {!agendarCardKey ? (
             <button
               type="button"
@@ -1070,6 +1209,177 @@ function CriarPublicacaoPageInner() {
                 type="button"
                 onClick={() => void handleSubmit('foto')}
                 disabled={!fotoPreview || formatoFoto == null || !pixelCrop || loading}
+                className="mt-2 w-full rounded-xl bg-[#00cf42] py-3 text-center text-base font-bold text-white shadow-md transition hover:bg-[#00b83a] active:bg-[#009e32] disabled:opacity-50"
+                style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
+              >
+                {loading ? 'Postando...' : 'Publicar'}
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {aba === 'video' ? (
+        <div className={`relative flex min-h-0 flex-col px-2 pt-0 sm:px-3 ${videoPreview ? 'min-h-0 flex-1' : ''}`}>
+          {!videoPreview ? (
+            <div className="relative flex min-h-0 flex-none flex-col items-center overflow-y-auto px-0.5 pb-6 pt-8 text-center">
+              <Video size={48} strokeWidth={2} className="mb-3 text-gray-700" aria-hidden />
+              <h1 className="text-xl font-normal tracking-tight text-gray-800">Publique um vídeo</h1>
+              <p className="mt-2 max-w-xs text-sm text-gray-600">Até 1:30, na vertical, com no máximo 20 MB.</p>
+              <button
+                type="button"
+                onClick={abrirSeletorVideoNativo}
+                className="mx-auto mt-6 flex w-[min(100%,220px)] min-w-[200px] items-center justify-center gap-2 rounded-xl bg-[#00cf42] px-6 py-3 text-base font-semibold text-white shadow-md transition hover:bg-[#00b83a] active:bg-[#009e32]"
+              >
+                <Video size={18} strokeWidth={2.25} className="shrink-0" aria-hidden />
+                Publicar vídeo
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="mx-auto mt-3 w-full max-w-[280px] overflow-hidden rounded-xl bg-black">
+                <video
+                  src={videoPreview}
+                  className="aspect-[9/16] w-full object-cover"
+                  playsInline
+                  muted
+                  controls
+                  preload="metadata"
+                />
+              </div>
+              <p className="mt-2 text-center text-xs text-gray-600">
+                {videoDuracao != null ? `${Math.min(90, Math.max(1, Math.round(videoDuracao)))}s · formato 9:16` : 'formato 9:16'}
+              </p>
+
+              <div className="mt-3 flex w-full items-start gap-1 sm:gap-2">
+                <div className="flex min-w-0 flex-1 flex-col items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPainelDescricao((p) => !p)
+                      setPainelMarcacao(false)
+                    }}
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm transition hover:opacity-95 active:opacity-90 ${
+                      texto.trim() || painelDescricao ? 'bg-[#00D443]' : 'bg-[#0097b2]'
+                    }`}
+                    aria-label="Deseja adicionar uma legenda?"
+                    aria-expanded={painelDescricao}
+                  >
+                    <FileText size={18} aria-hidden />
+                  </button>
+                  <p className="mt-1 text-center text-[11px] font-normal leading-tight text-[#0097b2] sm:text-xs">
+                    Deseja adicionar uma <span className="font-bold">legenda</span>?
+                  </p>
+                </div>
+                {podeMarcarEmpresa ? (
+                  <div className="flex min-w-0 flex-1 flex-col items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPainelMarcacao((p) => !p)
+                        setPainelDescricao(false)
+                      }}
+                      className={`flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm transition hover:opacity-95 active:opacity-90 ${
+                        empresaMarcada || painelMarcacao ? 'bg-[#00D443]' : 'bg-[#0097b2]'
+                      }`}
+                      aria-label="Deseja marcar uma empresa?"
+                      aria-expanded={painelMarcacao}
+                    >
+                      <MapPin size={18} aria-hidden />
+                    </button>
+                    <p className="mt-1 text-center text-[11px] font-normal leading-tight text-[#0097b2] sm:text-xs">
+                      Deseja <span className="font-bold">marcar</span> uma empresa?
+                    </p>
+                  </div>
+                ) : null}
+                <div className="flex min-w-0 flex-1 flex-col items-center">
+                  <button
+                    type="button"
+                    onClick={abrirSeletorVideoNativo}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0097b2] text-white shadow-sm transition hover:opacity-95 active:opacity-90"
+                    aria-label="Trocar vídeo"
+                  >
+                    <Images size={18} aria-hidden />
+                  </button>
+                </div>
+              </div>
+
+              {painelDescricao ? (
+                <textarea
+                  ref={textareaLegendaFotoRef}
+                  value={texto}
+                  onChange={(e) => setTexto(e.target.value)}
+                  placeholder="Legenda (opcional)..."
+                  className="mt-2 w-full resize-none rounded-lg border border-gray-200 bg-white p-3 text-base font-bold whitespace-pre-wrap text-black placeholder:font-bold placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0097b2]"
+                  rows={4}
+                />
+              ) : null}
+
+              {painelMarcacao && podeMarcarEmpresa ? (
+                <div className="mt-2 rounded-lg border border-gray-200 bg-white p-3">
+                  {empresaMarcada ? (
+                    <div className="mb-2 flex items-center gap-2 rounded-lg bg-gray-50 px-2 py-1.5">
+                      <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md bg-gray-100">
+                        <AvatarImage src={empresaMarcada.fotoUrl} alt="" fill className="object-cover" sizes="32px" />
+                      </div>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-800">{empresaMarcada.nome}</span>
+                      <button
+                        type="button"
+                        onClick={() => setEmpresaMarcada(null)}
+                        className="rounded p-1 text-gray-500 hover:bg-gray-200"
+                        aria-label="Remover empresa marcada"
+                      >
+                        <X size={16} aria-hidden />
+                      </button>
+                    </div>
+                  ) : null}
+                  <label className="relative block">
+                    <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
+                    <input
+                      type="search"
+                      value={termoMarcacao}
+                      onChange={(e) => setTermoMarcacao(e.target.value)}
+                      placeholder="Buscar empresa..."
+                      className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0097b2]"
+                    />
+                  </label>
+                  {buscandoMarcacao ? <p className="mt-2 text-center text-xs text-gray-400">Buscando…</p> : null}
+                  {!buscandoMarcacao && termoMarcacao.trim().length >= 2 && resultadosMarcacao.length === 0 ? (
+                    <p className="mt-2 text-center text-xs text-gray-400">Nenhuma empresa encontrada</p>
+                  ) : null}
+                  {resultadosMarcacao.length > 0 ? (
+                    <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
+                      {resultadosMarcacao.map((emp) => (
+                        <li key={emp.empresaId}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEmpresaMarcada(emp)
+                              setTermoMarcacao('')
+                              setResultadosMarcacao([])
+                              setPainelMarcacao(false)
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-gray-50"
+                          >
+                            <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md bg-gray-100">
+                              <AvatarImage src={emp.fotoUrl} alt="" fill className="object-cover" sizes="32px" />
+                            </div>
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-semibold text-gray-800">{emp.nome}</span>
+                              <span className="block truncate text-xs text-gray-500">@{emp.username}</span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => void handleSubmit('video')}
+                disabled={!videoArquivo || videoDuracao == null || loading}
                 className="mt-2 w-full rounded-xl bg-[#00cf42] py-3 text-center text-base font-bold text-white shadow-md transition hover:bg-[#00b83a] active:bg-[#009e32] disabled:opacity-50"
                 style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
               >
