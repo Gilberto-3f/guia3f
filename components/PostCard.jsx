@@ -17,6 +17,7 @@ import { formatarPrecoTicket } from '@/lib/atrativosCatalogo'
 import { formatarValorDiaria } from '@/lib/hospedagemAcomodacoesCatalogo'
 import { supabase } from '@/lib/supabase'
 import { isTipoVideoPost } from '@/lib/feedFiltroSeguidos'
+import { atualizarVisibilidadeReel, registrarReel } from '@/lib/reelPlayback'
 import { STORY_RING_GRADIENT, emailVisualizouStory, pickAutorDisplay } from '@/lib/feed-autor'
 import { formatarDataRelativaPublicacao } from '@/lib/formatarDataPublicacao'
 import AvatarImage from '@/components/AvatarImage'
@@ -497,6 +498,49 @@ export default function PostCard({
   const tipoNorm = String(post.tipo || '').toLowerCase()
   const ehAvaliacao = tipoNorm === 'avaliacao'
   const isVideoPost = isTipoVideoPost(post.tipo)
+  const videoReelRef = useRef(/** @type {HTMLVideoElement | null} */ (null))
+  const videoBoxRef = useRef(/** @type {HTMLDivElement | null} */ (null))
+  const posterReel =
+    (post.poster_url != null && String(post.poster_url).trim() !== ''
+      ? String(post.poster_url)
+      : null) ||
+    (post.foto_url != null && String(post.foto_url).trim() !== '' ? String(post.foto_url) : null)
+
+  useEffect(() => {
+    if (!isVideoPost || !mediaUrl) return
+    const box = videoBoxRef.current
+    const video = videoReelRef.current
+    if (!box || !video) return
+    const url = String(mediaUrl)
+    const garantirSrc = () => {
+      if (video.getAttribute('src')) return
+      video.preload = 'none'
+      video.src = url
+    }
+    const play = () => {
+      garantirSrc()
+      video.muted = true
+      const tentativa = video.play()
+      if (tentativa && typeof tentativa.catch === 'function') void tentativa.catch(() => {})
+    }
+    const pause = () => {
+      video.pause()
+    }
+    const soltar = registrarReel(String(post.id), { play, pause })
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const ratio = entries[0]?.intersectionRatio ?? 0
+        if (ratio > 0.15) garantirSrc()
+        atualizarVisibilidadeReel(String(post.id), ratio)
+      },
+      { threshold: [0, 0.15, 0.25, 0.5, 0.6, 0.75, 1] },
+    )
+    obs.observe(box)
+    return () => {
+      obs.disconnect()
+      soltar()
+    }
+  }, [isVideoPost, mediaUrl, post.id])
   const empresaMarcadaId = !ehRepost ? empresaMarcadaIdDePost(post) : null
 
   useEffect(() => {
@@ -2108,14 +2152,15 @@ export default function PostCard({
       {hasMedia ? (
         <>
           <div
-            className="relative w-full overflow-hidden bg-gray-100"
+            ref={videoBoxRef}
+            className={`relative w-full overflow-hidden ${isVideoPost ? 'bg-black' : 'bg-gray-100'}`}
             style={{
-              aspectRatio:
-                mediaAspectRatio != null && mediaAspectRatio > 0
+              aspectRatio: isVideoPost
+                ? '9 / 16'
+                : mediaAspectRatio != null && mediaAspectRatio > 0
                   ? String(mediaAspectRatio)
-                  : isVideoPost
-                    ? '16 / 9'
-                    : '4 / 5',
+                  : '4 / 5',
+              maxHeight: isVideoPost ? '75vh' : undefined,
             }}
             onDoubleClick={
               !isVideoPost
@@ -2129,17 +2174,13 @@ export default function PostCard({
           >
             {isVideoPost ? (
               <video
-                src={mediaUrl}
-                className="absolute inset-0 h-full w-full object-contain"
-                controls
+                ref={videoReelRef}
+                poster={posterReel || undefined}
+                className="absolute inset-0 h-full w-full object-cover"
                 playsInline
-                preload="metadata"
-                onLoadedMetadata={(e) => {
-                  const v = e.currentTarget
-                  const w = v.videoWidth
-                  const h = v.videoHeight
-                  if (w > 0 && h > 0) setMediaAspectRatio(w / h)
-                }}
+                muted
+                loop
+                preload="none"
               />
             ) : (
               <MediaFillImage

@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { pickAutorDisplay, sanearAutoresPostsEmpresaPreview } from '@/lib/feed-autor'
 import { useModoApresentacao } from '@/context/ModoApresentacaoContext'
 import { useEcossistemaAtivo } from '@/context/EcossistemaAtivoContext'
-import { isPostOcultoDoFeed, postRawVisivelNoFeed } from '@/lib/feedFiltroSeguidos'
+import { isPostOcultoDoFeed, isTipoVerificacaoProfissionalPost, postRawVisivelNoFeed } from '@/lib/feedFiltroSeguidos'
 import {
   fetchUsuarioIdsGestoresAnfitriaoGuia,
   fetchUsuarioIdsTodasEmpresasGuia,
@@ -51,6 +51,7 @@ type PostFeedRow = {
   texto: string | null
   foto_url: string | null
   conteudo_url: string | null
+  poster_url: string | null
   total_curtidas: number
   total_comentarios: number
   total_compartilhamentos: number
@@ -406,6 +407,7 @@ function FeedPageInner({ embedded = false }: { embedded?: boolean }) {
       texto: p.texto != null ? String(p.texto) : null,
       foto_url: p.foto_url != null ? String(p.foto_url) : null,
       conteudo_url: p.conteudo_url != null ? String(p.conteudo_url) : null,
+      poster_url: p.poster_url != null ? String(p.poster_url) : null,
       total_curtidas: Number(p.total_curtidas) || 0,
       total_comentarios: Number(p.total_comentarios) || 0,
       total_compartilhamentos: Number(p.total_compartilhamentos) || 0,
@@ -474,7 +476,7 @@ function FeedPageInner({ embedded = false }: { embedded?: boolean }) {
             gestoresAnfitriao: gestoresSet,
           }),
         )
-      const merged = rows.map(mapRow).filter((row) => !isPostOcultoDoFeed(row.tipo))
+      const merged = rows.map(mapRow).filter((row) => !isTipoVerificacaoProfissionalPost(row.tipo))
       const saneados = await sanearAutoresPostsEmpresaPreview(
         supabase,
         merged,
@@ -560,7 +562,7 @@ function FeedPageInner({ embedded = false }: { embedded?: boolean }) {
       }
       const mapped = mapRow(data)
       const [row] = (await sanearAutoresPostsEmpresaPreview(supabase, [mapped], email, modoAtivo)) as PostFeedRow[]
-      if (isPostOcultoDoFeed(row.tipo)) {
+      if (isTipoVerificacaoProfissionalPost(row.tipo)) {
         fetchPostAttempted.current = null
         return
       }
