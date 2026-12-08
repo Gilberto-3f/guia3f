@@ -904,63 +904,84 @@ function CriarPublicacaoPageInner() {
                 />
               </div>
 
-              <div className="mt-2 flex w-full gap-1 sm:gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPainelFormato((p) => !p)
-                    setPainelDescricao(false)
-                    setPainelMarcacao(false)
-                  }}
-                  className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#0097b2] py-2 text-center text-[10px] font-bold leading-tight text-white shadow-sm transition hover:opacity-95 active:opacity-90 sm:py-2.5 sm:text-sm ${tremerBotaoFormato ? 'animate-criar-formato-shake-once' : ''}`}
-                  aria-expanded={painelFormato}
-                >
-                  <Ratio size={16} className="shrink-0 opacity-95 sm:h-[18px] sm:w-[18px]" aria-hidden />
-                  Formato
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPainelDescricao((p) => !p)
-                    setPainelFormato(false)
-                    setPainelMarcacao(false)
-                  }}
-                  className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#0097b2] py-2 text-center text-[10px] font-bold leading-tight text-white shadow-sm transition hover:opacity-95 active:opacity-90 sm:py-2.5 sm:text-sm"
-                  aria-expanded={painelDescricao}
-                >
-                  <FileText size={16} className="shrink-0 opacity-95 sm:h-[18px] sm:w-[18px]" aria-hidden />
-                  Descrição
-                </button>
-                {podeMarcarEmpresa ? (
+              <div className="mt-2 flex w-full items-start gap-1 sm:gap-2">
+                <div className="flex min-w-0 flex-1 flex-col items-center">
                   <button
                     type="button"
                     onClick={() => {
-                      setPainelMarcacao((p) => !p)
+                      setPainelFormato((p) => !p)
+                      setPainelDescricao(false)
+                      setPainelMarcacao(false)
+                    }}
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm transition hover:opacity-95 active:opacity-90 ${
+                      formatoFoto != null || painelFormato ? 'bg-[#00D443]' : 'bg-[#0097b2]'
+                    } ${tremerBotaoFormato ? 'animate-criar-formato-shake-once' : ''}`}
+                    aria-label="Escolha um formato"
+                    aria-expanded={painelFormato}
+                  >
+                    <Ratio size={18} className="shrink-0" aria-hidden />
+                  </button>
+                  <p className="mt-1 text-center text-[11px] font-normal leading-tight text-[#0097b2] sm:text-xs">
+                    Escolha um <span className="font-bold">formato</span>
+                  </p>
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPainelDescricao((p) => !p)
+                      setPainelFormato(false)
+                      setPainelMarcacao(false)
+                    }}
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm transition hover:opacity-95 active:opacity-90 ${
+                      texto.trim() || painelDescricao ? 'bg-[#00D443]' : 'bg-[#0097b2]'
+                    }`}
+                    aria-label="Deseja adicionar uma legenda?"
+                    aria-expanded={painelDescricao}
+                  >
+                    <FileText size={18} className="shrink-0" aria-hidden />
+                  </button>
+                  <p className="mt-1 text-center text-[11px] font-normal leading-tight text-[#0097b2] sm:text-xs">
+                    Deseja adicionar uma <span className="font-bold">legenda</span>?
+                  </p>
+                </div>
+                {podeMarcarEmpresa ? (
+                  <div className="flex min-w-0 flex-1 flex-col items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPainelMarcacao((p) => !p)
+                        setPainelFormato(false)
+                        setPainelDescricao(false)
+                      }}
+                      className={`flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-sm transition hover:opacity-95 active:opacity-90 ${
+                        empresaMarcada || painelMarcacao ? 'bg-[#00D443]' : 'bg-[#0097b2]'
+                      }`}
+                      aria-label="Deseja marcar uma empresa?"
+                      aria-expanded={painelMarcacao}
+                    >
+                      <MapPin size={18} className="shrink-0" aria-hidden />
+                    </button>
+                    <p className="mt-1 text-center text-[11px] font-normal leading-tight text-[#0097b2] sm:text-xs">
+                      Deseja <span className="font-bold">marcar</span> uma empresa?
+                    </p>
+                  </div>
+                ) : null}
+                <div className="flex min-w-0 flex-1 flex-col items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
                       setPainelFormato(false)
                       setPainelDescricao(false)
+                      setPainelMarcacao(false)
+                      dispararSeletorFicheiro(inputFototecaRef.current)
                     }}
-                    className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-center text-[10px] font-bold leading-tight text-white shadow-sm transition hover:opacity-95 active:opacity-90 sm:py-2.5 sm:text-sm ${
-                      empresaMarcada ? 'bg-[#00D443]' : 'bg-[#0097b2]'
-                    }`}
-                    aria-expanded={painelMarcacao}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0097b2] text-white shadow-sm transition hover:opacity-95 active:opacity-90"
+                    aria-label="Mudar foto"
                   >
-                    <MapPin size={16} className="shrink-0 opacity-95 sm:h-[18px] sm:w-[18px]" aria-hidden />
-                    Marcar empresa
+                    <Images size={18} className="shrink-0" aria-hidden />
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPainelFormato(false)
-                    setPainelDescricao(false)
-                    setPainelMarcacao(false)
-                    dispararSeletorFicheiro(inputFototecaRef.current)
-                  }}
-                  className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#0097b2] py-2 text-center text-[10px] font-bold leading-tight text-white shadow-sm transition hover:opacity-95 active:opacity-90 sm:py-2.5 sm:text-sm"
-                >
-                  <Images size={16} className="shrink-0 opacity-95 sm:h-[18px] sm:w-[18px]" aria-hidden />
-                  Mudar foto
-                </button>
+                </div>
               </div>
 
               {painelFormato ? formatosRow : null}
