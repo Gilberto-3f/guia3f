@@ -1,10 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import AvatarImage from '@/components/AvatarImage'
 import { openWhatsAppChat } from '@/lib/whatsapp-empresa'
 import { marcarSolicitacoesPlanoLidas } from '@/lib/solicitacoesPlanoAdmLeitura'
+import { listarEcossistemasDb, type EcossistemaBloco } from '@/lib/ecossistemas'
+import {
+  CATEGORIAS_GUIA_TODAS,
+  ROTULO_SEGUIMENTO_GUIA,
+  normalizarCategoriaEmpresaGuia,
+} from '@/lib/segmentosEmpresaGuia'
+import { supabase } from '@/lib/supabase'
 import { usePermissao } from '../../../hooks/usePermissao'
 
 type AbaGestao = 'solicitacoes' | 'assinantes'
@@ -24,6 +31,8 @@ type EmpresaCardInfo = {
   foto_url: string | null
   verificado_em: string | null
   verificado_por: VerificadorInfo
+  categoria?: string | null
+  ecossistema_ids?: string[]
 }
 
 type ItemGestaoAssinatura = {
@@ -48,6 +57,77 @@ type GrupoEmpresaAssinaturas = {
   empresaId: string
   empresa: EmpresaCardInfo
   itens: ItemGestaoAssinatura[]
+}
+
+const FILTRO_TODOS = ''
+
+function FiltroChevron({
+  rotulo,
+  valor,
+  opcoes,
+  onChange,
+}: {
+  rotulo: string
+  valor: string
+  opcoes: { id: string; label: string }[]
+  onChange: (id: string) => void
+}) {
+  const [aberto, setAberto] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const atual = opcoes.find((opcao) => opcao.id === valor)?.label ?? rotulo
+
+  useEffect(() => {
+    if (!aberto) return
+    const onDoc = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setAberto(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [aberto])
+
+  return (
+    <div ref={rootRef} className="relative min-w-0 flex-1">
+      <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-500">{rotulo}</p>
+      <button
+        type="button"
+        aria-expanded={aberto}
+        aria-haspopup="listbox"
+        onClick={() => setAberto((v) => !v)}
+        className="flex min-h-[44px] w-full items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-left text-sm font-semibold text-[#001f3f]"
+      >
+        <span className="min-w-0 flex-1 truncate">{atual}</span>
+        <ChevronDown
+          className={['h-4 w-4 shrink-0 text-gray-500 transition-transform', aberto ? 'rotate-180' : ''].join(' ')}
+          aria-hidden
+        />
+      </button>
+      {aberto ? (
+        <ul
+          role="listbox"
+          className="absolute left-0 right-0 top-full z-[60] mt-1 max-h-72 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg"
+        >
+          {opcoes.map((opcao) => {
+            const selected = opcao.id === valor
+            return (
+              <li key={opcao.id || 'todos'} role="option" aria-selected={selected}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(opcao.id)
+                    setAberto(false)
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-gray-50"
+                >
+                  <span className="min-w-0 flex-1 font-semibold text-gray-900">{opcao.label}</span>
+                  {selected ? <Check className="h-4 w-4 shrink-0 text-[#00D443]" strokeWidth={2.5} /> : null}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+    </div>
+  )
 }
 
 function tabCls(ativa: boolean) {
@@ -383,14 +463,42 @@ export function GestaoAssinaturas() {
   const [validandoId, setValidandoId] = useState<string | null>(null)
   const [recusandoId, setRecusandoId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [ecossistemas, setEcossistemas] = useState<EcossistemaBloco[]>([])
+  const [filtroEco, setFiltroEco] = useState(FILTRO_TODOS)
+  const [filtroSeguimento, setFiltroSeguimento] = useState(FILTRO_TODOS)
 
   const grupos = useMemo(() => agruparPorEmpresa(items), [items])
   const gruposVisiveis = useMemo(() => {
     if (aba !== 'assinantes') return grupos
-    return grupos.filter((grupo) =>
-      subAba === 'ativo' ? empresaComPlanoVigente(grupo.itens) : !empresaComPlanoVigente(grupo.itens),
-    )
-  }, [aba, grupos, subAba])
+    return grupos.filter((grupo) => {
+      const vigente = empresaComPlanoVigente(grupo.itens)
+      if (subAba === 'ativo' ? !vigente : vigente) return false
+      if (filtroEco) {
+        const ids = grupo.empresa.ecossistema_ids ?? []
+        if (!ids.includes(filtroEco)) return false
+      }
+      if (filtroSeguimento) {
+        const categoria = normalizarCategoriaEmpresaGuia(grupo.empresa.categoria)
+        if (categoria !== filtroSeguimento) return false
+      }
+      return true
+    })
+  }, [aba, filtroEco, filtroSeguimento, grupos, subAba])
+
+  const opcoesEco = useMemo(
+    () => [
+      { id: FILTRO_TODOS, label: 'Todos' },
+      ...ecossistemas.map((eco) => ({ id: eco.id, label: eco.nome })),
+    ],
+    [ecossistemas],
+  )
+  const opcoesSeguimento = useMemo(
+    () => [
+      { id: FILTRO_TODOS, label: 'Todos' },
+      ...CATEGORIAS_GUIA_TODAS.map((cat) => ({ id: cat, label: ROTULO_SEGUIMENTO_GUIA[cat] })),
+    ],
+    [],
+  )
 
   const carregar = useCallback(async () => {
     if (!isAdminFinanceiro) return
@@ -416,6 +524,21 @@ export function GestaoAssinaturas() {
   useEffect(() => {
     void carregar()
   }, [carregar])
+
+  useEffect(() => {
+    if (!isAdminFinanceiro) return
+    let cancel = false
+    void listarEcossistemasDb(supabase)
+      .then((lista) => {
+        if (!cancel) setEcossistemas(lista)
+      })
+      .catch(() => {
+        if (!cancel) setEcossistemas([])
+      })
+    return () => {
+      cancel = true
+    }
+  }, [isAdminFinanceiro])
 
   useEffect(() => {
     if (loading || erro || aba !== 'solicitacoes') return
@@ -491,6 +614,18 @@ export function GestaoAssinaturas() {
       </div>
 
       {aba === 'assinantes' ? (
+        <div className="flex items-start gap-2">
+          <FiltroChevron rotulo="Ecossistema" valor={filtroEco} opcoes={opcoesEco} onChange={setFiltroEco} />
+          <FiltroChevron
+            rotulo="Seguimento"
+            valor={filtroSeguimento}
+            opcoes={opcoesSeguimento}
+            onChange={setFiltroSeguimento}
+          />
+        </div>
+      ) : null}
+
+      {aba === 'assinantes' ? (
         <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Situação dos assinantes">
           <button
             type="button"
@@ -525,9 +660,11 @@ export function GestaoAssinaturas() {
         <p className="py-10 text-center text-sm text-gray-500">
           {aba === 'solicitacoes'
             ? 'Nenhuma solicitação pendente.'
-            : subAba === 'ativo'
-              ? 'Nenhuma conta com plano vigente.'
-              : 'Nenhuma conta com plano expirado.'}
+            : filtroEco || filtroSeguimento
+              ? 'Nenhuma empresa neste ecossistema e seguimento.'
+              : subAba === 'ativo'
+                ? 'Nenhuma conta com plano vigente.'
+                : 'Nenhuma conta com plano expirado.'}
         </p>
       ) : (
         <ul className="space-y-3">

@@ -19,6 +19,7 @@ type EmpresaJoin = {
   docs_verificado_em: string | null
   docs_verificado_por: string | null
   usuario_id: string | null
+  categoria: string | null
 }
 
 async function mapVerificador(
@@ -48,7 +49,31 @@ async function mapEmpresaCard(adminDb: ReturnType<typeof createSupabaseAdmin>, e
     foto_url: emp.foto_url,
     verificado_em: emp.docs_verificado_em,
     verificado_por: verificador,
+    categoria: emp.categoria != null ? String(emp.categoria) : null,
+    ecossistema_ids: [] as string[],
   }
+}
+
+async function mapaEcossistemasPorEmpresa(
+  adminDb: ReturnType<typeof createSupabaseAdmin>,
+  empresaIds: string[],
+) {
+  const mapa = new Map<string, string[]>()
+  if (empresaIds.length === 0) return mapa
+  const { data, error } = await adminDb
+    .from('empresa_ecossistemas')
+    .select('empresa_id, ecossistema_id')
+    .in('empresa_id', empresaIds)
+  if (error) throw new Error(error.message)
+  for (const row of data ?? []) {
+    const empresaId = String(row.empresa_id ?? '')
+    const ecoId = String(row.ecossistema_id ?? '')
+    if (!empresaId || !ecoId) continue
+    const lista = mapa.get(empresaId) ?? []
+    lista.push(ecoId)
+    mapa.set(empresaId, lista)
+  }
+  return mapa
 }
 
 /** Lista solicitações ou assinantes (ADM Financeiro). */
@@ -75,7 +100,7 @@ export async function GET(req: Request) {
           `
           id, empresa_id, plano_titulo, plano_nome, modalidade, forma_pagamento, valor, status, assinado_em, vencimento_em,
           visita_agendada_em, visita_responsavel_nome, visita_responsavel_whatsapp,
-          empresas ( id, nome_fantasia, nome_usuario, foto_url, docs_verificado_em, docs_verificado_por, usuario_id )
+          empresas ( id, nome_fantasia, nome_usuario, foto_url, docs_verificado_em, docs_verificado_por, usuario_id, categoria )
         `,
         )
         .eq('status', 'pendente')
@@ -118,7 +143,7 @@ export async function GET(req: Request) {
         .select(
           `
           id, empresa_id, plano_titulo, plano_nome, modalidade, forma_pagamento, valor, status, assinado_em, vencimento_em, validado_em,
-          empresas ( id, nome_fantasia, nome_usuario, foto_url, docs_verificado_em, docs_verificado_por, usuario_id )
+          empresas ( id, nome_fantasia, nome_usuario, foto_url, docs_verificado_em, docs_verificado_por, usuario_id, categoria )
         `,
         )
         .in('status', ['ativo', 'inativo'])
@@ -129,7 +154,7 @@ export async function GET(req: Request) {
           `
           id, empresa_id, dias, status, inicio_em, expira_em, created_at,
           planos ( titulo, nome ),
-          empresas ( id, nome_fantasia, nome_usuario, foto_url, docs_verificado_em, docs_verificado_por, usuario_id )
+          empresas ( id, nome_fantasia, nome_usuario, foto_url, docs_verificado_em, docs_verificado_por, usuario_id, categoria )
         `,
         )
         .in('status', ['ativa', 'expirada'])
@@ -194,6 +219,15 @@ export async function GET(req: Request) {
         empresa,
         sort_ts: new Date(String(row.inicio_em ?? row.created_at ?? 0)).getTime(),
       })
+    }
+
+    const ecoPorEmpresa = await mapaEcossistemasPorEmpresa(
+      adminDb,
+      [...new Set(items.map((item) => String((item.empresa as { empresa_id?: string }).empresa_id ?? '')))].filter(Boolean),
+    )
+    for (const item of items) {
+      const empresa = item.empresa as { empresa_id?: string; ecossistema_ids?: string[] }
+      empresa.ecossistema_ids = ecoPorEmpresa.get(String(empresa.empresa_id ?? '')) ?? []
     }
 
     items.sort((a, b) => Number(a.sort_ts) - Number(b.sort_ts))
