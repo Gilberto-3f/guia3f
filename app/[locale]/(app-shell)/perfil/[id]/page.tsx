@@ -17,6 +17,7 @@ import AbasPerfil from '@/components/perfil/AbasPerfil'
 import AbaFotos from '@/components/perfil/AbaFotos'
 import AbaPosts from '@/components/perfil/AbaPosts'
 import AbaRepublicados from '@/components/perfil/AbaRepublicados'
+import AbaVideos from '@/components/perfil/AbaVideos'
 import PopupFavoritos from '@/components/perfil/PopupFavoritos'
 import PopupSeguidores from '@/components/perfil/PopupSeguidores'
 import PopupAvaliacoes from '@/components/perfil/PopupAvaliacoes'
@@ -61,6 +62,8 @@ type FotoPostItem = {
   total_reposts: number
   post_original_id: string | null
   empresa_marcada_id: string | null
+  midiaUrl?: string | null
+  posterUrl?: string | null
 }
 
 function labelCidadeAtuacao(cidades: string[] | null | undefined): string | null {
@@ -101,8 +104,9 @@ export default function PerfilSocialPage() {
   const [nSeguidores, setNSeguidores] = useState(0)
   const [nAval, setNAval] = useState(0)
 
-  const [aba, setAba] = useState<'fotos' | 'posts' | 'republicados'>('fotos')
+  const [aba, setAba] = useState<'fotos' | 'posts' | 'republicados' | 'videos'>('fotos')
   const [postsFotos, setPostsFotos] = useState<FotoPostItem[]>([])
+  const [postsVideos, setPostsVideos] = useState<FotoPostItem[]>([])
   const [postsTexto, setPostsTexto] = useState<PostRepostFeed[]>([])
   const [repostadosPosts, setRepostadosPosts] = useState<PostRepostFeed[]>([])
   const [meuEmail, setMeuEmail] = useState<string | null>(null)
@@ -127,6 +131,7 @@ export default function PerfilSocialPage() {
   const [popAvalAba, setPopAvalAba] = useState<'empresa' | 'profissional' | 'feedback'>('empresa')
   const [popCartao, setPopCartao] = useState(false)
   const [modalFoto, setModalFoto] = useState({ aberto: false, i: 0 })
+  const [modalVideo, setModalVideo] = useState({ aberto: false, i: 0 })
 
   const [profMeta, setProfMeta] = useState<{
     categorias: string[] | null
@@ -526,6 +531,46 @@ export default function PerfilSocialPage() {
           .filter((x): x is FotoPostItem => x != null) ?? []
       setPostsFotos(fotosRows)
 
+      const { data: postsVideo } = await supabase
+        .from('posts')
+        .select(
+          'id, conteudo_url, foto_url, poster_url, tipo, texto, total_curtidas, total_comentarios, total_compartilhamentos, total_reposts, post_original_id, empresa_marcada_id, created_at'
+        )
+        .eq('autor_id', profileId)
+        .is('deleted_at', null)
+        .is('post_original_id', null)
+        .or('autor_tipo.is.null,autor_tipo.neq.empresa')
+        .eq('tipo', 'video')
+        .order('created_at', { ascending: false })
+
+      const videosRows: FotoPostItem[] =
+        postsVideo
+          ?.map((p) => {
+            const midia = p.conteudo_url != null ? String(p.conteudo_url).trim() : ''
+            const poster =
+              (p.poster_url != null && String(p.poster_url).trim()) ||
+              (p.foto_url != null && String(p.foto_url).trim()) ||
+              ''
+            if (!midia) return null
+            return {
+              id: String(p.id),
+              url: poster,
+              midiaUrl: midia,
+              posterUrl: poster || null,
+              texto: p.texto != null ? String(p.texto) : null,
+              created_at: String(p.created_at ?? ''),
+              tipo: 'video',
+              total_curtidas: Number(p.total_curtidas) || 0,
+              total_comentarios: Number(p.total_comentarios) || 0,
+              total_compartilhamentos: Number(p.total_compartilhamentos) || 0,
+              total_reposts: Number(p.total_reposts) || 0,
+              post_original_id: p.post_original_id != null ? String(p.post_original_id) : null,
+              empresa_marcada_id: p.empresa_marcada_id != null ? String(p.empresa_marcada_id) : null,
+            }
+          })
+          .filter((x): x is FotoPostItem => x != null) ?? []
+      setPostsVideos(videosRows)
+
       const { data: postsTxt } = await supabase
         .from('posts')
         .select('id, texto, created_at, total_curtidas, total_comentarios, tipo, post_original_id')
@@ -804,6 +849,7 @@ export default function PerfilSocialPage() {
       if (!postId) return
       setPostsTexto((prev) => filtrarPostsForaDaArvore(prev, postId))
       setPostsFotos((prev) => filtrarPostsForaDaArvore(prev, postId))
+      setPostsVideos((prev) => filtrarPostsForaDaArvore(prev, postId))
       setRepostadosPosts((prev) => filtrarPostsForaDaArvore(prev, postId))
     }
     window.addEventListener(POST_DELETED_EVENT, onPostDeleted)
@@ -815,8 +861,9 @@ export default function PerfilSocialPage() {
       fotos: postsFotos.length,
       posts: postsTexto.length,
       republicados: repostadosPosts.length,
+      videos: postsVideos.length,
     }),
-    [postsFotos.length, postsTexto.length, repostadosPosts.length]
+    [postsFotos.length, postsTexto.length, repostadosPosts.length, postsVideos.length]
   )
 
   /** Contador do coração: perfis seguidos (popup SEGUINDO). */
@@ -1068,6 +1115,9 @@ export default function PerfilSocialPage() {
               onRemovePost={(postId) => setPostsTexto((prev) => filtrarPostsForaDaArvore(prev, postId))}
             />
           ) : null}
+          {aba === 'videos' ? (
+            <AbaVideos posts={postsVideos} onOpen={(i) => setModalVideo({ aberto: true, i })} />
+          ) : null}
           {aba === 'republicados' ? (
             <AbaRepublicados
               posts={repostadosPosts}
@@ -1219,6 +1269,34 @@ export default function PerfilSocialPage() {
         }}
         onPatchPost={patchFotoPost}
         onRemovePost={(postId) => setPostsFotos((prev) => filtrarPostsForaDaArvore(prev, postId))}
+      />
+      <ModalFoto
+        posts={postsVideos}
+        indiceInicial={modalVideo.i}
+        aberto={modalVideo.aberto}
+        onFechar={() => setModalVideo({ aberto: false, i: 0 })}
+        meuUsuarioId={meuId}
+        autor={{
+          nome,
+          username,
+          foto_perfil_url: fotoPerfil,
+          usuario_id: profileId,
+          role: perfilRole,
+        }}
+        onPatchPost={(postId, updates) =>
+          setPostsVideos((prev) =>
+            prev.map((p) =>
+              p.id === postId
+                ? {
+                    ...p,
+                    total_curtidas: updates.total_curtidas ?? p.total_curtidas,
+                    total_comentarios: updates.total_comentarios ?? p.total_comentarios,
+                  }
+                : p,
+            ),
+          )
+        }
+        onRemovePost={(postId) => setPostsVideos((prev) => filtrarPostsForaDaArvore(prev, postId))}
       />
     </div>
   )

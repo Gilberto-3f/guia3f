@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Camera, FileText, Globe2, MapPin, Star } from 'lucide-react'
+import { Camera, FileText, Globe2, MapPin, Star, Video } from 'lucide-react'
 import { useRouter } from '@/i18n/navigation'
 import { supabase } from '@/lib/supabase'
 import { useModoApresentacao } from '@/context/ModoApresentacaoContext'
@@ -23,6 +23,7 @@ import AbaAvaliacoes from '@/components/AbaAvaliacoes'
 import AbaEndereco from '@/components/AbaEndereco'
 import AbaBotaoDinamico from '@/components/AbaBotaoDinamico'
 import AbaFotosEmpresa from '@/components/empresa/AbaFotosEmpresa'
+import AbaVideosEmpresa from '@/components/empresa/AbaVideosEmpresa'
 import AbaPostsEmpresa from '@/components/empresa/AbaPostsEmpresa'
 import AbaTour360Empresa from '@/components/empresa/AbaTour360Empresa'
 import AbaMarcacoesEmpresa from '@/components/empresa/AbaMarcacoesEmpresa'
@@ -68,7 +69,7 @@ export default function EmpresaPreviewModoApresentacaoPage() {
   const [empresaBase, setEmpresaBase] = useState<Record<string, unknown> | null>(null)
   const [loadingEmpresa, setLoadingEmpresa] = useState(true)
   const [abaExpandida, setAbaExpandida] = useState<null | 'avaliacoes' | 'endereco' | 'dinamico'>(null)
-  const [subAbaAtiva, setSubAbaAtiva] = useState<'fotos' | 'posts' | 'marcacoes' | 'tour360'>('fotos')
+  const [subAbaAtiva, setSubAbaAtiva] = useState<'fotos' | 'posts' | 'marcacoes' | 'videos' | 'tour360'>('fotos')
   const [menuAberto, setMenuAberto] = useState(false)
 
   const { draft, salvar, limpar } = useEmpresaPreviewDraft({
@@ -425,6 +426,18 @@ export default function EmpresaPreviewModoApresentacaoPage() {
             </button>
             <button
               type="button"
+              onClick={() => setSubAbaAtiva('videos')}
+              className={`flex flex-1 flex-col items-center gap-0.5 border-b-2 py-2.5 text-xs font-bold transition-colors ${
+                subAbaAtiva === 'videos'
+                  ? 'border-[#0097b2] text-[#0097b2]'
+                  : 'border-transparent text-gray-500 hover:text-[#0097b2]'
+              }`}
+            >
+              <Video size={18} aria-hidden />
+              <span>Vídeos</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setSubAbaAtiva('tour360')}
               className={`flex flex-1 flex-col items-center gap-0.5 border-b-2 py-2.5 text-xs font-bold transition-colors ${
                 subAbaAtiva === 'tour360'
@@ -452,6 +465,14 @@ export default function EmpresaPreviewModoApresentacaoPage() {
                 empresaId={gate.status === 'allowed' ? gate.empresaId : null}
                 empresaUsuarioId={empresaUsuarioIdPostsPreview}
                 meuUsuarioId={gate.status === 'allowed' ? gate.userId : null}
+              />
+            ) : null}
+            {subAbaAtiva === 'videos' ? (
+              <AbaVideosEmpresa
+                empresaUsuarioId={empresaUsuarioIdPostsPreview}
+                nomeFantasia={nomeFantasia}
+                nomeUsuario={nomeUsuario}
+                fotoPerfilUrl={fotoUrl}
               />
             ) : null}
             {subAbaAtiva === 'tour360' ? (

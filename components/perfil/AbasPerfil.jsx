@@ -1,12 +1,12 @@
 'use client'
 
-import { Camera, FileText, Repeat2 } from 'lucide-react'
+import { Camera, FileText, Repeat2, Video } from 'lucide-react'
 
 /**
  * @param {{
- *   ativa: 'fotos' | 'posts' | 'republicados'
- *   onChange: (t: 'fotos' | 'posts' | 'republicados') => void
- *   counts: { fotos: number; posts: number; republicados: number }
+ *   ativa: 'fotos' | 'posts' | 'republicados' | 'videos'
+ *   onChange: (t: 'fotos' | 'posts' | 'republicados' | 'videos') => void
+ *   counts: { fotos: number; posts: number; republicados: number; videos: number }
  *   modoCompacto?: boolean
  * }} props
  */
@@ -15,11 +15,12 @@ export default function AbasPerfil({ ativa, onChange, counts, modoCompacto = fal
     { key: 'fotos', label: 'Fotos', icon: Camera, count: counts.fotos },
     { key: 'posts', label: 'Postagens', icon: FileText, count: counts.posts },
     { key: 'republicados', label: 'Repostados', icon: Repeat2, count: counts.republicados },
+    { key: 'videos', label: 'Vídeos', icon: Video, count: counts.videos },
   ]
 
   if (modoCompacto) {
     return (
-      <div className="flex w-full items-end justify-between border-b border-[#E0E0E0] bg-white px-3">
+      <div className="flex w-full items-end justify-between gap-1 overflow-x-auto border-b border-[#E0E0E0] bg-white px-2">
         {tabs.map((item) => {
           const Icon = item.icon
           const selecionada = ativa === item.key
@@ -51,7 +52,7 @@ export default function AbasPerfil({ ativa, onChange, counts, modoCompacto = fal
   }
 
   return (
-    <div className="flex w-full items-end justify-between border-b border-[#E0E0E0] bg-white px-3">
+    <div className="flex w-full items-end justify-between gap-1 overflow-x-auto border-b border-[#E0E0E0] bg-white px-2">
       {tabs.map((item) => {
         const Icon = item.icon
         const selecionada = ativa === item.key

@@ -8,6 +8,8 @@ import PostCard from '@/components/PostCard'
  * @typedef {{
  *   id: string
  *   url: string
+ *   midiaUrl?: string | null
+ *   posterUrl?: string | null
  *   texto: string | null
  *   created_at: string
  *   tipo?: string | null
@@ -69,8 +71,9 @@ export default function ModalFoto({
         id: p.id,
         tipo: p.tipo && String(p.tipo) ? String(p.tipo) : 'foto',
         texto: p.texto,
-        foto_url: p.url,
-        conteudo_url: p.url,
+        foto_url: p.posterUrl || p.url,
+        poster_url: p.posterUrl || p.url,
+        conteudo_url: p.midiaUrl || p.url,
         total_curtidas: p.total_curtidas ?? 0,
         total_comentarios: p.total_comentarios ?? 0,
         total_compartilhamentos: p.total_compartilhamentos ?? 0,
