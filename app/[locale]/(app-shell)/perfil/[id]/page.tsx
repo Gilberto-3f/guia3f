@@ -543,32 +543,31 @@ export default function PerfilSocialPage() {
         .eq('tipo', 'video')
         .order('created_at', { ascending: false })
 
-      const videosRows: FotoPostItem[] =
-        postsVideo
-          ?.map((p) => {
-            const midia = p.conteudo_url != null ? String(p.conteudo_url).trim() : ''
-            const poster =
-              (p.poster_url != null && String(p.poster_url).trim()) ||
-              (p.foto_url != null && String(p.foto_url).trim()) ||
-              ''
-            if (!midia) return null
-            return {
-              id: String(p.id),
-              url: poster,
-              midiaUrl: midia,
-              posterUrl: poster || null,
-              texto: p.texto != null ? String(p.texto) : null,
-              created_at: String(p.created_at ?? ''),
-              tipo: 'video',
-              total_curtidas: Number(p.total_curtidas) || 0,
-              total_comentarios: Number(p.total_comentarios) || 0,
-              total_compartilhamentos: Number(p.total_compartilhamentos) || 0,
-              total_reposts: Number(p.total_reposts) || 0,
-              post_original_id: p.post_original_id != null ? String(p.post_original_id) : null,
-              empresa_marcada_id: p.empresa_marcada_id != null ? String(p.empresa_marcada_id) : null,
-            }
-          })
-          .filter((x): x is FotoPostItem => x != null) ?? []
+      const videosRows: FotoPostItem[] = (postsVideo ?? []).flatMap((p) => {
+        const midia = p.conteudo_url != null ? String(p.conteudo_url).trim() : ''
+        const poster =
+          (p.poster_url != null && String(p.poster_url).trim()) ||
+          (p.foto_url != null && String(p.foto_url).trim()) ||
+          ''
+        if (!midia) return []
+        return [
+          {
+            id: String(p.id),
+            url: poster,
+            midiaUrl: midia,
+            posterUrl: poster || null,
+            texto: p.texto != null ? String(p.texto) : null,
+            created_at: String(p.created_at ?? ''),
+            tipo: 'video',
+            total_curtidas: Number(p.total_curtidas) || 0,
+            total_comentarios: Number(p.total_comentarios) || 0,
+            total_compartilhamentos: Number(p.total_compartilhamentos) || 0,
+            total_reposts: Number(p.total_reposts) || 0,
+            post_original_id: p.post_original_id != null ? String(p.post_original_id) : null,
+            empresa_marcada_id: p.empresa_marcada_id != null ? String(p.empresa_marcada_id) : null,
+          },
+        ]
+      })
       setPostsVideos(videosRows)
 
       const { data: postsTxt } = await supabase
