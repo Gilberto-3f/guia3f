@@ -6,7 +6,7 @@ import {
   filtrarCanaisDoBloco,
   garantirCanaisDoEcossistema,
 } from '@/lib/canaisEcossistema'
-import { resolverEcoCanaisDaEmpresa } from '@/lib/ecoCanaisPorCidade'
+import { resolverEcoCanaisDaEmpresa, resolverEcoCanaisDoProfissional } from '@/lib/ecoCanaisPorCidade'
 import { resolverIdBlocoCanaisAdm } from '@/lib/ecossistemaCanaisAdm'
 import {
   abrirConversaEcossistemaMembro,
@@ -145,6 +145,78 @@ export async function enviarAvisoVerificacaoCadastroMensageiroEco(
   })
   if (!conversa.ok || !conversa.conversa) {
     return { ok: false, error: conversa.error ?? 'Não foi possível abrir o chat da empresa.' }
+  }
+
+  const enviada = await enviarMensagemEcossistema(supabase, {
+    conversaId: conversa.conversa.id,
+    remetenteId: usuarioId,
+    texto,
+  })
+  if (!enviada.ok) return { ok: false, error: enviada.error }
+
+  const { error } = await supabase.from('mensagens_canal').insert({
+    canal_id: canal.id,
+    remetente_id: usuarioId,
+    texto,
+    pais: 'geral',
+  })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true }
+}
+
+/**
+ * Aviso no Mensageiro ECOSSISTEMA do bloco da cidade do profissional.
+ * Mesmo texto e o mesmo canal da empresa; o atalho abre Cadastros · Profissionais.
+ */
+export async function enviarAvisoVerificacaoCadastroProfissionalMensageiroEco(
+  supabase: SupabaseClient,
+  opts: { usuarioId: string },
+): Promise<{ ok: boolean; error?: string }> {
+  const usuarioId = String(opts.usuarioId ?? '').trim()
+  if (!usuarioId) return { ok: false, error: 'Dados incompletos.' }
+
+  const { data: prof, error: profErr } = await supabase
+    .from('profissionais')
+    .select('id, usuario_id, nome_usuario, nome_completo, documentos_enviados_em')
+    .eq('usuario_id', usuarioId)
+    .maybeSingle()
+  if (profErr) return { ok: false, error: profErr.message }
+  if (!prof?.id) return { ok: false, error: 'Profissional não encontrado.' }
+  const enviadoEm = String(prof.documentos_enviados_em ?? '').trim()
+  if (!enviadoEm) return { ok: false, error: 'Documentos ainda não enviados.' }
+
+  const bloco = await resolverEcoCanaisDoProfissional(supabase, { usuarioId })
+  if (!bloco?.id) return { ok: false, error: 'Ecossistema do profissional não encontrado.' }
+
+  await garantirCanaisDoEcossistema(supabase, bloco.id)
+
+  const { data: canais } = await supabase
+    .from('canais')
+    .select('id, nome, empresa_id, ecossistema_id')
+    .eq('tipo_publico', 'admin')
+    .eq('ativo', true)
+
+  const canal = canalMensageiroDoBloco(filtrarCanaisDoBloco(canais ?? [], bloco.id))
+  if (!canal?.id) {
+    return { ok: false, error: 'Canal Mensageiro ECOSSISTEMA não encontrado.' }
+  }
+
+  const nome =
+    prof.nome_usuario != null && String(prof.nome_usuario).trim()
+      ? String(prof.nome_usuario)
+      : prof.nome_completo != null
+        ? String(prof.nome_completo)
+        : ''
+  const texto = montarMensagemSolicitacaoVerificacaoCadastro(nome, enviadoEm)
+
+  const conversa = await abrirConversaEcossistemaMembro(supabase, {
+    membroUsuarioId: usuarioId,
+    membroTipo: 'profissional',
+    assunto: 'Verificação de cadastro',
+    ecossistemaId: bloco.id,
+  })
+  if (!conversa.ok || !conversa.conversa) {
+    return { ok: false, error: conversa.error ?? 'Não foi possível abrir o chat do profissional.' }
   }
 
   const enviada = await enviarMensagemEcossistema(supabase, {

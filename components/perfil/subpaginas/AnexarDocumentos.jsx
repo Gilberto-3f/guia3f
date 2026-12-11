@@ -231,6 +231,14 @@ const AnexarDocumentos = forwardRef(function AnexarDocumentos(
 
       setMensagemVerificacao(MSG_VERIFICACAO_PENDENTE)
       try {
+        await fetch('/api/profissional/aviso-verificacao-cadastro', {
+          method: 'POST',
+          credentials: 'include',
+        })
+      } catch {
+        /* aviso ADM não bloqueia o envio dos documentos */
+      }
+      try {
         window.dispatchEvent(new CustomEvent('profissional-gate-refresh'))
         window.dispatchEvent(new CustomEvent('perfil-atualizado'))
       } catch {

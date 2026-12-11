@@ -34,6 +34,7 @@ const naoLidasPorAbaVazio = (): NaoLidasPorAba => ({ turista: 0, profissional: 0
 const COR_LOGO = '#0097b2'
 /** Mesmo padrão do atalho de agendamento no Canal Financeiro: abre a dashboard já na sessão certa. */
 const HREF_VERIFICACAO_EMPRESAS = '/dashboard/admin?tab=cadastros&sub=empresas'
+const HREF_VERIFICACAO_PROFISSIONAIS = '/dashboard/admin?tab=cadastros&sub=profissionais'
 
 function mensagemEhVerificacaoEmpresa(texto: string | null | undefined): boolean {
   return String(texto ?? '').includes('solicitou verificação de cadastro')
@@ -533,11 +534,17 @@ export default function CanalEcossistemaAdm({
                     <p className="whitespace-pre-wrap">{m.texto}</p>
                     {!adm && mensagemEhVerificacaoEmpresa(m.texto) ? (
                       <Link
-                        href={HREF_VERIFICACAO_EMPRESAS}
+                        href={
+                          selecionada.membro.tipo === 'profissional'
+                            ? HREF_VERIFICACAO_PROFISSIONAIS
+                            : HREF_VERIFICACAO_EMPRESAS
+                        }
                         className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#0097b2] hover:underline"
                       >
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                        CADASTROS · Verificação de empresas
+                        {selecionada.membro.tipo === 'profissional'
+                          ? 'CADASTROS · Verificação de profissionais'
+                          : 'CADASTROS · Verificação de empresas'}
                       </Link>
                     ) : null}
                     {adm ? <ChatReciboVisto visivel={m.id === mensagemVistoId} /> : null}
