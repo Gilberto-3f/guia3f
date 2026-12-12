@@ -3,6 +3,8 @@ import { createSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { CATEGORIA_EMPRESA_HOSPEDAGEM_ANFITRIAO } from '@/lib/anfitriaoDualMode'
 import { categoriasIncluemAnfitriao } from '@/lib/anfitriaoDualMode'
 import { assertUserSession } from '@/lib/apiUserSession'
+import { primeiraCidadeAtuacao } from '@/lib/ecoCanaisPorCidade'
+import { gravarVinculosEcossistema } from '@/lib/ecossistemas'
 
 const usernameRegex = /^[a-z0-9._]{3,20}$/
 
@@ -21,19 +23,18 @@ export async function POST(req: NextRequest) {
       .trim()
       .toLowerCase()
       .replace(/^@+/, '')
-    const cidade = String(body.cidade ?? '').trim()
     const endereco = String(body.endereco ?? '').trim()
     const bairro = String(body.bairro ?? '').trim()
     const whatsapp = String(body.whatsapp ?? '').trim()
     const descricaoCurta = String(body.descricaoCurta ?? '').trim()
 
-    if (!nomeFantasia || !usernameRegex.test(nomeUsuario) || !cidade || !endereco || !whatsapp) {
+    if (!nomeFantasia || !usernameRegex.test(nomeUsuario) || !endereco || !whatsapp) {
       return NextResponse.json({ error: 'invalid_fields' }, { status: 400 })
     }
 
     const { data: prof } = await admin
       .from('profissionais')
-      .select('id, categorias, empresa_hospedagem_id')
+      .select('id, categorias, empresa_hospedagem_id, cidade_atuacao')
       .eq('usuario_id', userId)
       .maybeSingle()
 
@@ -44,6 +45,11 @@ export async function POST(req: NextRequest) {
     const cats = Array.isArray(prof.categorias) ? prof.categorias.filter((c): c is string => typeof c === 'string') : []
     if (!categoriasIncluemAnfitriao(cats)) {
       return NextResponse.json({ error: 'not_anfitriao' }, { status: 403 })
+    }
+
+    const cidade = primeiraCidadeAtuacao(prof.cidade_atuacao)
+    if (!cidade) {
+      return NextResponse.json({ error: 'cidade_ausente' }, { status: 400 })
     }
 
     if (prof.empresa_hospedagem_id) {
@@ -82,6 +88,26 @@ export async function POST(req: NextRequest) {
     }
 
     const empresaId = String(empresa.id)
+
+    const { data: vinculos } = await admin
+      .from('profissional_ecossistemas')
+      .select('ecossistema_id')
+      .eq('profissional_id', String(prof.id))
+    const ecoIds = [
+      ...new Set(
+        (vinculos ?? [])
+          .map((v) => (v.ecossistema_id != null ? String(v.ecossistema_id).trim() : ''))
+          .filter(Boolean),
+      ),
+    ]
+    if (ecoIds.length > 0) {
+      const vinculoEco = await gravarVinculosEcossistema(admin, 'empresa', empresaId, ecoIds)
+      if (!vinculoEco.ok && !vinculoEco.skipped) {
+        await admin.from('empresas').delete().eq('id', empresaId)
+        return NextResponse.json({ error: vinculoEco.error ?? 'eco_link_failed' }, { status: 500 })
+      }
+    }
+
     const { error: linkErr } = await admin
       .from('profissionais')
       .update({ empresa_hospedagem_id: empresaId })
