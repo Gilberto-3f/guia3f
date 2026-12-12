@@ -247,14 +247,18 @@ export default function AnexarDocumentosEmpresa({
 
       setMensagemVerificacao(MSG_VERIFICACAO_PENDENTE)
       try {
-        await fetch('/api/empresa/aviso-verificacao-cadastro', {
+        const aviso = await fetch('/api/empresa/aviso-verificacao-cadastro', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ empresa_id: empresaId }),
         })
-      } catch {
-        /* aviso ADM não bloqueia o envio dos documentos */
+        if (!aviso.ok) {
+          const corpo = await aviso.json().catch(() => ({}))
+          console.error('[aviso-verificacao-cadastro]', corpo?.error || aviso.status)
+        }
+      } catch (avisoErr) {
+        console.error('[aviso-verificacao-cadastro]', avisoErr)
       }
       try {
         window.dispatchEvent(new Event('perfil-atualizado'))

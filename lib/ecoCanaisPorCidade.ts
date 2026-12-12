@@ -4,6 +4,8 @@ import {
   gravarVinculosEcossistema,
   listarEcossistemasDb,
   parseCategoriasMobilidade,
+  tabelaVinculoEcossistema,
+  vinculoEcossistemaIgnoravel,
   type CategoriaMobilidade,
   type EcossistemaBloco,
 } from '@/lib/ecossistemas'
@@ -74,35 +76,100 @@ export async function resolverEcoCanaisPorCidadeDb(
   }
 }
 
-/** Eco de canais da empresa pela cidade do cadastro/endereço — ignora vínculos N:N antigos. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type DbEco = { from: (table: string) => any }
+
+/** Vínculos do cadastro, do mais antigo ao mais recente. */
+async function idsVinculoEcossistema(
+  db: DbEco,
+  tipo: 'empresa' | 'profissional',
+  perfilId: string,
+): Promise<string[]> {
+  const id = String(perfilId ?? '').trim()
+  if (!id) return []
+  const { table, fk } = tabelaVinculoEcossistema(tipo)
+  const { data, error } = await db
+    .from(table)
+    .select('ecossistema_id, created_at')
+    .eq(fk, id)
+  if (error) {
+    if (!vinculoEcossistemaIgnoravel(error)) {
+      console.error('idsVinculoEcossistema:', error.message)
+    }
+    return []
+  }
+  const rows = (data ?? []) as { ecossistema_id?: string | null; created_at?: string | null }[]
+  return rows
+    .slice()
+    .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')))
+    .map((r) => String(r.ecossistema_id ?? '').trim())
+    .filter(Boolean)
+}
+
+/**
+ * Bloco do cadastro (vínculo N:N). Se a cidade também aponta para um desses blocos, ela desempata.
+ * Sem vínculo válido, usa a cidade.
+ */
+async function resolverBlocoVinculoOuCidade(
+  db: DbEco,
+  tipo: 'empresa' | 'profissional',
+  perfilId: string,
+  cidade: string | null | undefined,
+): Promise<EcossistemaBloco | null> {
+  const porCidade = await resolverEcoCanaisPorCidadeDb(db, cidade)
+  const ids = await idsVinculoEcossistema(db, tipo, perfilId)
+  if (ids.length === 0) return porCidade
+
+  let todos: EcossistemaBloco[] = []
+  try {
+    todos = await listarEcossistemasDb(db)
+  } catch {
+    return porCidade
+  }
+  const porId = new Map(todos.map((b) => [b.id, b]))
+  const validos = ids.filter((id) => porId.has(id))
+  if (validos.length === 0) return porCidade
+  if (porCidade && validos.includes(porCidade.id)) return porCidade
+  return porId.get(validos[validos.length - 1]) ?? porCidade
+}
+
+/** Eco de canais da empresa: vínculo gravado no cadastro; cidade só se o vínculo não existir. */
 export async function resolverEcoCanaisDaEmpresa(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  db: { from: (table: string) => any },
+  db: DbEco,
   opts: { empresaId?: string | null; usuarioId?: string | null },
 ): Promise<EcossistemaBloco | null> {
   const empresaId = opts.empresaId != null ? String(opts.empresaId).trim() : ''
   const usuarioId = opts.usuarioId != null ? String(opts.usuarioId).trim() : ''
   if (!empresaId && !usuarioId) return null
 
-  let q = db.from('empresas').select('cidade')
+  let q = db.from('empresas').select('id, cidade')
   q = empresaId ? q.eq('id', empresaId) : q.eq('usuario_id', usuarioId)
   const { data: emp } = await q.maybeSingle()
-  return resolverEcoCanaisPorCidadeDb(db, emp?.cidade != null ? String(emp.cidade) : '')
+  const perfilId = emp?.id != null ? String(emp.id) : ''
+  if (!perfilId) return null
+  return resolverBlocoVinculoOuCidade(
+    db,
+    'empresa',
+    perfilId,
+    emp?.cidade != null ? String(emp.cidade) : '',
+  )
 }
 
+/** Eco de canais do profissional: vínculo gravado no cadastro; cidade só se o vínculo não existir. */
 export async function resolverEcoCanaisDoProfissional(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  db: { from: (table: string) => any },
+  db: DbEco,
   opts: { profissionalId?: string | null; usuarioId?: string | null },
 ): Promise<EcossistemaBloco | null> {
   const profissionalId = opts.profissionalId != null ? String(opts.profissionalId).trim() : ''
   const usuarioId = opts.usuarioId != null ? String(opts.usuarioId).trim() : ''
   if (!profissionalId && !usuarioId) return null
 
-  let q = db.from('profissionais').select('cidade_atuacao')
+  let q = db.from('profissionais').select('id, cidade_atuacao')
   q = profissionalId ? q.eq('id', profissionalId) : q.eq('usuario_id', usuarioId)
   const { data: prof } = await q.maybeSingle()
-  return resolverEcoCanaisPorCidadeDb(db, primeiraCidadeAtuacao(prof?.cidade_atuacao))
+  const perfilId = prof?.id != null ? String(prof.id) : ''
+  if (!perfilId) return null
+  return resolverBlocoVinculoOuCidade(db, 'profissional', perfilId, primeiraCidadeAtuacao(prof?.cidade_atuacao))
 }
 
 export async function gravarVinculoEcoPorCidade(
