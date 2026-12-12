@@ -450,9 +450,6 @@ export default function FormProduto({
               placeholder="Ex: ELETRÔNICOS"
               maxLength={80}
             />
-            <span className="mt-1 block text-[10px] text-gray-400">
-              Agrupa os produtos nesta sessão (como pastas da lista).
-            </span>
           </label>
         ) : (
         <fieldset>
