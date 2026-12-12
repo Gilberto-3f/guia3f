@@ -15,7 +15,6 @@ import PopupAvisoBloqueioConta from '@/components/PopupAvisoBloqueioConta'
 import { registrarUsoPreLiberacao } from '@/lib/registrarUsoPreLiberacao'
 import { registrarCliqueBotaoDinamico } from '@/lib/botaoDinamicoCliques'
 import { useModalScrollLock } from '@/lib/useModalScrollLock'
-import { empresaEhLojaComCatalogo } from '@/lib/cidade-empresa'
 import { buildHrefChamarCorridaEmpresa } from '@/lib/mobilidadePesquisaParams'
 
 // Cards de filtros: botão dinâmico sempre verde (página da empresa usa AbaBotaoDinamico com cores por segmento)
@@ -109,7 +108,6 @@ export default function BotaoDinamico({
     showCardapioPopup || showTicketPopup || showReservaPopup || showProdutosPopup || showServicosPopup
   useModalScrollLock(popupDinamicoAberto)
 
-  // FIX: somente texto e ícone mudam por categoria/cidade
   const config = useMemo(() => {
     if (isGastronomia(categoria)) return { texto: 'CARDÁPIO', icon: Utensils, acao: 'cardapio' }
     if (isPasseios(categoria)) {
@@ -121,13 +119,11 @@ export default function BotaoDinamico({
     }
 
     if (isLojas(categoria)) {
-      return empresaEhLojaComCatalogo(categoria, cidade)
-        ? { texto: 'CATÁLOGO', icon: ShoppingBag, acao: 'produtos' }
-        : { texto: 'VER MAIS', icon: Package, acao: 'detalhes' }
+      return { texto: 'CATÁLOGO', icon: ShoppingBag, acao: 'produtos' }
     }
 
     return { texto: 'VER MAIS', icon: Package, acao: 'detalhes' }
-  }, [categoria, cidade])
+  }, [categoria])
 
   const Icon = config.icon
   const corBotao = COR_PADRAO

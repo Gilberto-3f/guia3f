@@ -13,7 +13,6 @@ import PopupAvisoBloqueioConta from '@/components/PopupAvisoBloqueioConta'
 import { registrarUsoPreLiberacao } from '@/lib/registrarUsoPreLiberacao'
 import { registrarCliqueBotaoDinamico } from '@/lib/botaoDinamicoCliques'
 import { supabase } from '@/lib/supabase'
-import { empresaEhLojaComCatalogo } from '@/lib/cidade-empresa'
 import { avaliarAvisoChamarCorrida } from '@/lib/chamar-corrida-empresa'
 import { buildHrefChamarCorridaEmpresa } from '@/lib/mobilidadePesquisaParams'
 import { useModalScrollLock } from '@/lib/useModalScrollLock'
@@ -119,23 +118,15 @@ export default function AbaBotaoDinamico({
     if (isGastronomia(categoria)) {
       return { texto: 'CARDÁPIO', icon: Utensils, cor: '#FF6B6B', acao: 'cardapio' }
     }
-    const base =
+    return (
       botoesPorCategoria[categoria] || {
         texto: 'VER MAIS',
         icon: Package,
         cor: '#0097b2',
         acao: 'detalhes',
       }
-    const cat = String(categoria || '')
-    const loja = cat === 'Lojas' || cat === 'lojas'
-    if (loja) {
-      if (empresaEhLojaComCatalogo(cat, cidade)) {
-        return { ...base, texto: 'CATÁLOGO', icon: ShoppingBag, cor: '#00D443', acao: 'produtos' }
-      }
-      return { texto: 'VER MAIS', icon: Package, cor: '#0097b2', acao: 'detalhes' }
-    }
-    return base
-  }, [categoria, cidade])
+    )
+  }, [categoria])
 
   const Icon = config.icon
 
